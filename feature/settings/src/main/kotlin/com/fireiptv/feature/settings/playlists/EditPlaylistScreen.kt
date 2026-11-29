@@ -48,7 +48,8 @@ fun EditPlaylistScreen(
     var server by rememberSaveable { mutableStateOf(form.login?.server.orEmpty()) }
     var username by rememberSaveable { mutableStateOf(form.login?.username.orEmpty()) }
     var password by rememberSaveable { mutableStateOf(form.login?.password.orEmpty()) }
-    var showPassword by rememberSaveable { mutableStateOf(false) }
+    // Shown by default: a typo can't be found behind dots, and the TV keyboard covers the Show button.
+    var showPassword by rememberSaveable { mutableStateOf(true) }
     var url by rememberSaveable { mutableStateOf(if (form.login == null) form.url else "") }
 
     val nameFocus = remember { FocusRequester() }
@@ -83,7 +84,8 @@ fun EditPlaylistScreen(
                 password,
                 { password = it },
                 state.passwordError,
-                KeyboardType.Password,
+                // A password field makes the Fire TV keyboard show dots in its own text box too.
+                if (showPassword) KeyboardType.Text else KeyboardType.Password,
                 lastField,
                 ImeAction.Done,
                 if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),

@@ -11,8 +11,7 @@ import com.fireiptv.core.ui.OptionsDialog
 
 /**
  * Long-press OK on a row of the side list: add to or remove from favourites and each of the user's
- * existing categories (the menu stays open, so several can change in one visit), or hide the
- * channel (closes the menu).
+ * existing categories, or hide the channel. Each closes the menu, so no Back press is needed after it.
  * [onLeavingList] is called when the change takes the channel out of [panelList], the list behind
  * the menu, so the panel can move focus off its row before it disappears.
  */
@@ -33,11 +32,13 @@ fun ChannelMenuDialog(
         OptionRow("Favourites", mark = if (current.favorite) "★" else null, focusFirst = true) {
             if (current.favorite && panelList == ChannelList.Favorites) onLeavingList()
             viewModel.toggleFavorite()
+            onDismiss()
         }
         current.categories.forEach { category ->
             OptionRow(category.title, mark = if (category.contains) "✓" else null) {
                 if (category.contains && panelList == ChannelList.Custom(category.id)) onLeavingList()
                 viewModel.toggleCategory(category.id)
+                onDismiss()
             }
         }
         OptionRow("Hide channel") {

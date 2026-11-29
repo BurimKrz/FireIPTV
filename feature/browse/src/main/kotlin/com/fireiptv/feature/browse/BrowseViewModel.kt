@@ -182,6 +182,12 @@ class BrowseViewModel @Inject constructor(
         viewModelScope.launch { channelRepository.setPinned(row.list, !row.pinned) }
     }
 
+    /** Hides a provider's group; Settings → Groups shows it again. */
+    fun hideGroup(row: GroupRow) {
+        val group = row.list as? ChannelList.Group ?: return
+        viewModelScope.launch { channelRepository.setGroupHidden(group.id, true) }
+    }
+
     fun renameList(listId: Long, title: String) {
         viewModelScope.launch { channelRepository.renameList(listId, title.trim()) }
     }

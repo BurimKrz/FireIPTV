@@ -87,6 +87,8 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         // At most one small request a day; nothing is downloaded until the user asks.
         updateRepository.checkIfDue()
+        // A playlist goes stale over weeks (new, moved or renamed channels): reload it once a week.
+        playlistRepository.refreshIfWeekOld()
     }
 
     override fun onStop() {

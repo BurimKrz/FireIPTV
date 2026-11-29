@@ -16,7 +16,7 @@ The app appears as **FireIPTV** under **Apps**.
 
 ## First start
 
-The first screen asks for your provider's Xtream login: **Server** (e.g. `http://provider.com:8080`, `http://` may be left out), **Username** and **Password** (hidden; **Show password** to check it). The Xtream API sends live channels only, about 0.7 MB instead of the full list with movies and series. For any other playlist, **Use an M3U link instead** takes a link; a provider's `get.php` link there is read as an Xtream login too.
+The first screen asks for your provider's Xtream login: **Server** (e.g. `http://provider.com:8080`, `http://` may be left out), **Username** and **Password** (shown as you type, so a typo is easy to spot; **Hide password** masks it). The Xtream API sends live channels only, about 0.7 MB instead of the full list with movies and series. For any other playlist, **Use an M3U link instead** takes a link; a provider's `get.php` link there is read as an Xtream login too.
 
 Reinstalled? Press **Restore from backup** on that screen instead: it brings back the playlist, favourites, your categories, hidden groups and channels, and settings (see [Backup](#backup)).
 
@@ -36,9 +36,9 @@ adb shell "am start -n com.fireiptv.player/.MainActivity --es playlist_url 'http
 | OK or Right on a group | Into its channels, on the first one |
 | OK on a channel | Plays it |
 | Menu (☰) on a channel | Favourite on or off (★) |
-| Long-press OK on a channel | Favourites, your categories (✓), **New category…**, **Hide channel**; in Favourites or a category also **Move up** / **Move down** |
+| Long-press OK on a channel | Favourites, your categories (✓), **New category…**, **Hide channel**; in Favourites or a category also **Move up** / **Move down**. Adding to or taking out of one closes the menu |
 | Menu (☰) on a group or category | Pins it to the top, or unpins it |
-| Long-press OK on a group or category | Pin; for your own categories also Rename and Delete (press twice) |
+| Long-press OK on a group or category | Pin; for a provider's group also **Hide group** (Settings → Groups shows it again); for your own categories also Rename and Delete (press twice) |
 | **Playlists** (top right) | Picks which playlist home shows (✓ marks it), **Add playlist…**, or **Edit playlists…** (Settings → Playlists). Search, groups, hidden channels, Account and Backup follow the one picked; a playlist you add is shown right away |
 | **Search** (top right) | Searches every channel by name as you type, hidden ones included; case and accents don't matter ("kosove" finds "KOSOVË") |
 | Back | One step at a time: from the channels to their group, then to All channels at the top; there, press twice to leave the app |
@@ -65,7 +65,7 @@ After 3 hours without a key press it asks "Still watching?" and stops the stream
 
 | Row | Does |
 | --- | --- |
-| Playlists | Refresh (only when you press it), delete, add, **Edit** (name, Xtream login or M3U link; a new login or link reloads the channels), **Show on home** (the one shown is marked "On home") |
+| Playlists | Refresh (by itself once a week when the app opens, or when you press it), delete, add, **Edit** (name, Xtream login or M3U link; a new login or link reloads the channels), **Show on home** (the one shown is marked "On home") |
 | Account | Status, expiry date and connections, from an Xtream provider |
 | Groups | Hide groups you never watch; search still finds their channels |
 | Hidden channels | Channels you hid one by one; OK shows one again |
@@ -92,7 +92,7 @@ Measured with an Xtream provider (MPEG-TS):
 | Watching HD | about 1.1 GB per hour |
 | Watching SD | about 0.7 GB per hour |
 | Opening a channel | 2–3 MB extra at the start |
-| Refreshing the playlist | about 0.7 MB |
+| Refreshing the playlist, once a week when the app opens or when you press Refresh | about 0.7 MB |
 | A channel logo, the first time | about 25 KB |
 | Update check, at most once a day when the app opens | a few KB |
 | Home, Settings, stopped, in the background | nothing |

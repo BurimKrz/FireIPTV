@@ -42,6 +42,7 @@ class PlaylistRepository @Inject constructor(
 ) {
     private val playlistDao = db.playlistDao()
     private val importLock = Mutex()
+    private var weeklyJob: Job? = null
     private val _importState = MutableStateFlow<ImportState>(ImportState.Idle)
 
     val importState: StateFlow<ImportState> = _importState.asStateFlow()
@@ -101,6 +102,21 @@ class PlaylistRepository @Inject constructor(
         }
     }
 
+    /**
+     * On app open: refreshes each playlist whose last successful refresh is a week old or more, so
+     * new and renamed channels arrive without a press. One that was never imported is left to the
+     * user; one that fails is tried again on the next open.
+     */
+    fun refreshIfWeekOld() {
+        if (weeklyJob?.isActive == true) return
+        weeklyJob = scope.launch {
+            val now = System.currentTimeMillis()
+            playlists.first()
+                .filter { playlist -> playlist.lastSync?.let { now - it >= WEEK_MS } == true }
+                .forEach { refresh(it.id).join() }
+        }
+    }
+
     suspend fun playlist(playlistId: Long): PlaylistEntity? = playlistDao.get(playlistId)?.takeUnless { it.isStaging }
 
     /**
@@ -127,4 +143,8 @@ class PlaylistRepository @Inject constructor(
     }
 
     suspend fun delete(playlistId: Long) = importLock.withLock { playlistDao.delete(playlistId) }
+
+    private companion object {
+        const val WEEK_MS = 7 * 24 * 60 * 60 * 1000L
+    }
 }

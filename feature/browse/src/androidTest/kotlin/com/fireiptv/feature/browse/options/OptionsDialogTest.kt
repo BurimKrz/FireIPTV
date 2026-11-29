@@ -36,6 +36,7 @@ class OptionsDialogTest {
             GroupOptionsDialog(
                 row = GroupRow(ChannelList.Custom(1), "qqqqq", channelCount = 1),
                 onTogglePinned = { pins++ },
+                onHide = {},
                 onRename = {},
                 onDelete = {},
                 onDismiss = { dismissed = true },
