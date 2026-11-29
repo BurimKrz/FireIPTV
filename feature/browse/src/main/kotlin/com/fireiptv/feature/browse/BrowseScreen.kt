@@ -175,7 +175,10 @@ fun BrowseScreen(
                 // The hidden row leaves the list: put focus on the channel that takes its place.
                 onHidden = {
                     val index = channels.itemSnapshotList.indexOfFirst { it?.id == id }
-                    val next = if (index < 0) null else (channels.peek(index + 1)?.let { it to index } ?: channels.peek(index - 1)?.let { it to index - 1 })
+                    // peek throws past either end: the last row takes the one above, a lone row leaves none.
+                    val below = (index + 1).takeIf { index >= 0 && it < channels.itemCount }?.let(channels::peek)
+                    val above = (index - 1).takeIf { it >= 0 }?.let(channels::peek)
+                    val next = below?.let { it to index } ?: above?.let { it to index - 1 }
                     returnTarget = next?.let { (row, at) -> ReturnTarget(row.id, at) }
                     if (next == null) focusGroups = true
                 },
@@ -197,6 +200,13 @@ fun BrowseScreen(
             GroupOptionsDialog(
                 row = row,
                 onTogglePinned = { viewModel.togglePinned(row) },
+                // The hidden row leaves the column: put focus on the group that takes its place.
+                onHide = {
+                    val index = state.groups.indexOf(row)
+                    val next = state.groups.getOrNull(index + 1) ?: state.groups.getOrNull(index - 1)
+                    next?.let { groupJump = GroupJump(it.list, (groupJump?.seq ?: 0) + 1) }
+                    viewModel.hideGroup(row)
+                },
                 onRename = { title -> listId?.let { viewModel.renameList(it, title) } },
                 onDelete = { listId?.let(viewModel::deleteList) },
                 onDismiss = { groupOptions = null },

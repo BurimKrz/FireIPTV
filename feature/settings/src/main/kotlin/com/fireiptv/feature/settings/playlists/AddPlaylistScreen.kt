@@ -57,7 +57,8 @@ fun AddPlaylistScreen(
     var server by rememberSaveable { mutableStateOf(prefillLogin?.server.orEmpty()) }
     var username by rememberSaveable { mutableStateOf(prefillLogin?.username.orEmpty()) }
     var password by rememberSaveable { mutableStateOf(prefillLogin?.password.orEmpty()) }
-    var showPassword by rememberSaveable { mutableStateOf(false) }
+    // Shown by default: a typo can't be found behind dots, and the TV keyboard covers the Show button.
+    var showPassword by rememberSaveable { mutableStateOf(true) }
     var url by rememberSaveable { mutableStateOf(if (prefillLogin == null) prefillUrl.orEmpty() else "") }
     var name by rememberSaveable { mutableStateOf("") }
 
@@ -102,7 +103,8 @@ fun AddPlaylistScreen(
                 password,
                 { password = it },
                 state.passwordError,
-                KeyboardType.Password,
+                // A password field makes the Fire TV keyboard show dots in its own text box too.
+                if (showPassword) KeyboardType.Text else KeyboardType.Password,
                 lastField,
                 ImeAction.Done,
                 if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),

@@ -31,10 +31,10 @@ import com.fireiptv.feature.browse.GroupRow
 import androidx.compose.material3.Text as FieldText
 
 /**
- * Long-press OK on a channel: favourite, each of the user's categories, and a new one. Every row
- * toggles and the menu stays open, so a channel can go into several categories in one visit.
- * Opened from favourites or a category ([list]), it can also move the channel up or down there.
- * Hide closes the menu, since the channel leaves the list behind it.
+ * Long-press OK on a channel: favourite, each of the user's categories, and a new one. Adding to
+ * or taking out of one closes the menu, so no Back press is needed after it. Opened from
+ * favourites or a category ([list]), it can also move the channel up or down there, and the menu
+ * stays open for the next step. Hide closes it too, since the channel leaves the list behind it.
  */
 @Composable
 fun ChannelOptionsDialog(
@@ -55,12 +55,18 @@ fun ChannelOptionsDialog(
             current == null -> Unit
             naming -> NameEntry(label = "New category", initial = "", action = "Create and add") { title ->
                 viewModel.createList(title)
-                naming = false
+                onDismiss()
             }
             else -> {
-                OptionRow("Favourites", mark = if (current.favorite) "★" else null, focusFirst = true, onClick = viewModel::toggleFavorite)
+                OptionRow("Favourites", mark = if (current.favorite) "★" else null, focusFirst = true) {
+                    viewModel.toggleFavorite()
+                    onDismiss()
+                }
                 current.lists.forEach { option ->
-                    OptionRow(option.title, mark = if (option.contains) "✓" else null) { viewModel.toggleList(option.id) }
+                    OptionRow(option.title, mark = if (option.contains) "✓" else null) {
+                        viewModel.toggleList(option.id)
+                        onDismiss()
+                    }
                 }
                 OptionRow("New category…") { naming = true }
                 if (list == ChannelList.Favorites || list is ChannelList.Custom) {
@@ -81,11 +87,15 @@ fun ChannelOptionsDialog(
     }
 }
 
-/** Long-press OK on a group or category: pin it, and for the user's own, rename or delete it. */
+/**
+ * Long-press OK on a group or category: pin it; hide a provider's group (Settings → Groups shows it
+ * again); rename or delete the user's own.
+ */
 @Composable
 fun GroupOptionsDialog(
     row: GroupRow,
     onTogglePinned: () -> Unit,
+    onHide: () -> Unit,
     onRename: (String) -> Unit,
     onDelete: () -> Unit,
     onDismiss: () -> Unit,
@@ -104,6 +114,12 @@ fun GroupOptionsDialog(
         OptionRow(if (row.pinned) "Unpin from the top" else "Pin to the top", focusFirst = true) {
             onTogglePinned()
             onDismiss()
+        }
+        if (row.list is ChannelList.Group) {
+            OptionRow("Hide group") {
+                onHide()
+                onDismiss()
+            }
         }
         if (custom) {
             OptionRow("Rename…") { naming = true }
