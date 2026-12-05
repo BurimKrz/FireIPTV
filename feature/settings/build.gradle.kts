@@ -21,5 +21,6 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.hilt.android)
     implementation(libs.hilt.lifecycle.viewmodel.compose)
+    implementation(libs.qrcodegen)
     ksp(libs.hilt.compiler)
 }

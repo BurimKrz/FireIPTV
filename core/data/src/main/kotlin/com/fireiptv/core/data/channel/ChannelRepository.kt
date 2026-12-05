@@ -169,6 +169,13 @@ class ChannelRepository @Inject constructor(db: PlayerDatabase) {
         }
     }
 
+    /** Favourites in the order home shows them, for the phone page. */
+    suspend fun shownFavorites(playlistId: Long): List<FavoriteEntity> = libraryDao.shownFavorites(playlistId)
+
+    /** Puts favourites in a new order; false when they changed since the list was read. */
+    suspend fun reorderFavorites(playlistId: Long, streamUrls: List<String>): Boolean =
+        libraryDao.reorderFavorites(playlistId, streamUrls)
+
     suspend fun channel(id: Long): ChannelEntity? = channelDao.get(id)
 
     suspend fun groupTitle(groupId: Long): String? = groupDao.title(groupId)

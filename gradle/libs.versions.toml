@@ -27,6 +27,7 @@ androidxTestRunner = "1.7.0"
 androidxTestExtJunit = "1.3.0"
 checkerQual = "3.43.0"
 androidxAnnotation = "1.9.1"
+qrcodegen = "1.8.0"
 
 [libraries]
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
@@ -75,6 +76,7 @@ work-runtime = { module = "androidx.work:work-runtime-ktx", version.ref = "work"
 
 coil-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" }
 coil-network-okhttp = { module = "io.coil-kt.coil3:coil-network-okhttp", version.ref = "coil" }
+qrcodegen = { module = "io.nayuki:qrcodegen", version.ref = "qrcodegen" }
 datastore-preferences = { module = "androidx.datastore:datastore-preferences", version.ref = "datastore" }
 
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }

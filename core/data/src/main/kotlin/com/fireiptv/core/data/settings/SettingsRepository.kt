@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import java.io.IOException
@@ -25,6 +26,9 @@ import javax.inject.Singleton
 
 /** How a channel starts: as soon as possible, or after a longer buffer that rides out weak Wi-Fi. */
 enum class StartMode { FAST, STABLE }
+
+/** How old a playlist may get before the app reloads it by itself, when it opens. */
+enum class RefreshInterval(val days: Int) { DAY(1), THREE_DAYS(3), WEEK(7) }
 
 private val Context.settingsStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
 
@@ -56,6 +60,16 @@ class SettingsRepository @Inject constructor(
         .map { it[MATCH_FRAME_RATE] ?: false }
         .stateIn(scope, SharingStarted.Eagerly, false)
 
+    private val savedRefreshInterval: Flow<RefreshInterval> = prefs.map { prefs ->
+        prefs[REFRESH_INTERVAL]?.let { name -> RefreshInterval.entries.firstOrNull { it.name == name } } ?: RefreshInterval.WEEK
+    }
+
+    val refreshInterval: StateFlow<RefreshInterval> = savedRefreshInterval
+        .stateIn(scope, SharingStarted.Eagerly, RefreshInterval.WEEK)
+
+    /** [refreshInterval] as saved, waiting for the settings file when the app has just started. */
+    suspend fun loadRefreshInterval(): RefreshInterval = savedRefreshInterval.first()
+
     /**
      * The playlist home shows, or null for the first one. A plain flow, not a state with a default,
      * so home doesn't flash the first playlist before the saved choice is read.
@@ -78,10 +92,15 @@ class SettingsRepository @Inject constructor(
         store.edit { it[MATCH_FRAME_RATE] = enabled }
     }
 
+    suspend fun setRefreshInterval(interval: RefreshInterval) {
+        store.edit { it[REFRESH_INTERVAL] = interval.name }
+    }
+
     private companion object {
         val START_MODE = stringPreferencesKey("start_mode")
         val LOGOS_ENABLED = booleanPreferencesKey("logos_enabled")
         val ACTIVE_PLAYLIST = longPreferencesKey("active_playlist")
         val MATCH_FRAME_RATE = booleanPreferencesKey("match_frame_rate")
+        val REFRESH_INTERVAL = stringPreferencesKey("refresh_interval")
     }
 }

@@ -29,6 +29,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import com.fireiptv.core.data.settings.RefreshInterval
 import com.fireiptv.core.data.settings.StartMode
 import com.fireiptv.core.data.update.UpdateState
 import com.fireiptv.feature.settings.log.summary
@@ -44,6 +45,7 @@ fun SettingsScreen(
     onOpenHiddenChannels: () -> Unit,
     onOpenAccount: () -> Unit,
     onOpenLog: () -> Unit,
+    onOpenPhoneControl: () -> Unit,
     appVersion: String,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
@@ -86,6 +88,13 @@ fun SettingsScreen(
             onClick = { open(ROW_PLAYLISTS, onOpenPlaylists) },
             modifier = rowModifier.focusRequester(rows[ROW_PLAYLISTS]),
         )
+        SettingRow(
+            title = "Playlist refresh: " + refreshText(state.refreshInterval),
+            detail = "When the app opens, a playlist refreshed ${refreshAge(state.refreshInterval)} ago or more " +
+                "reloads by itself (about 0.7 MB). OK to change: every day, every 3 days or every week.",
+            onClick = { open(ROW_REFRESH, viewModel::nextRefreshInterval) },
+            modifier = rowModifier.focusRequester(rows[ROW_REFRESH]),
+        )
         if (state.hasAccount) {
             SettingRow(
                 title = "Account",
@@ -113,6 +122,12 @@ fun SettingsScreen(
             },
             onClick = { open(ROW_HIDDEN, onOpenHiddenChannels) },
             modifier = rowModifier.focusRequester(rows[ROW_HIDDEN]),
+        )
+        SettingRow(
+            title = "Control from phone",
+            detail = "Add a playlist, hide groups and put favourites in order from your phone's browser: scan a code, no app to install.",
+            onClick = { open(ROW_PHONE, onOpenPhoneControl) },
+            modifier = rowModifier.focusRequester(rows[ROW_PHONE]),
         )
         SettingRow(
             title = "Channel start: " + if (state.startMode == StartMode.FAST) "Fast" else "Stable",
@@ -203,6 +218,18 @@ fun SettingsScreen(
     }
 }
 
+private fun refreshText(interval: RefreshInterval): String = when (interval) {
+    RefreshInterval.DAY -> "every day"
+    RefreshInterval.THREE_DAYS -> "every 3 days"
+    RefreshInterval.WEEK -> "every week"
+}
+
+private fun refreshAge(interval: RefreshInterval): String = when (interval) {
+    RefreshInterval.DAY -> "a day"
+    RefreshInterval.THREE_DAYS -> "3 days"
+    RefreshInterval.WEEK -> "a week"
+}
+
 /** The last Back up or Restore result, on the row that ran it. */
 private fun backupDetail(status: BackupStatus, restoreRow: Boolean): String? = when {
     status.restore != restoreRow -> null
@@ -256,4 +283,6 @@ private const val ROW_BACKUP = 8
 private const val ROW_RESTORE = 9
 private const val ROW_UPDATES = 10
 private const val ROW_LOG = 11
-private const val ROW_COUNT = 12
+private const val ROW_REFRESH = 12
+private const val ROW_PHONE = 13
+private const val ROW_COUNT = 14

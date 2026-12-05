@@ -137,6 +137,24 @@ class HiddenAndOrderTest {
     }
 
     @Test
+    fun favouritesTakeANewOrderFromThePhone() = runTest {
+        import(playlist(numbered(10)))
+        listOf(1, 2, 3, 4).forEach { repository.toggleFavorite(channelNamed("Channel $it").id) }
+        repository.toggleHidden(channelNamed("Channel 2").id)
+        fun order() = db.libraryDao().let { dao -> kotlinx.coroutines.runBlocking { dao.favorites(playlistId).map { it.name } } }
+        val shown = repository.shownFavorites(playlistId)
+        assertEquals(listOf("Channel 1", "Channel 3", "Channel 4"), shown.map { it.name })
+
+        // The shown ones trade places; the hidden one keeps its own.
+        assertTrue(repository.reorderFavorites(playlistId, shown.reversed().map { it.streamUrl }))
+        assertEquals(listOf("Channel 4", "Channel 2", "Channel 3", "Channel 1"), order())
+        // A list read before a change on the TV is refused.
+        assertFalse(repository.reorderFavorites(playlistId, shown.take(2).map { it.streamUrl }))
+        assertFalse(repository.reorderFavorites(playlistId, List(3) { shown[0].streamUrl }))
+        assertEquals(listOf("Channel 4", "Channel 2", "Channel 3", "Channel 1"), order())
+    }
+
+    @Test
     fun otherVersionsMatchTheNameWithoutQualityMarks() = runTest {
         import(
             playlist(

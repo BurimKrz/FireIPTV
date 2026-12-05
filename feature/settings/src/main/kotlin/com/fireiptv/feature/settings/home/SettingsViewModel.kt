@@ -10,6 +10,7 @@ import com.fireiptv.core.data.backup.BackupSummary
 import com.fireiptv.core.data.channel.ChannelRepository
 import com.fireiptv.core.data.di.ApplicationScope
 import com.fireiptv.core.data.playlist.PlaylistRepository
+import com.fireiptv.core.data.settings.RefreshInterval
 import com.fireiptv.core.data.settings.SettingsRepository
 import com.fireiptv.core.data.settings.StartMode
 import com.fireiptv.core.data.update.UpdateRepository
@@ -42,6 +43,7 @@ data class SettingsUiState(
     val startMode: StartMode = StartMode.FAST,
     val logosEnabled: Boolean = true,
     val matchFrameRate: Boolean = false,
+    val refreshInterval: RefreshInterval = RefreshInterval.WEEK,
     /** The playlist is an Xtream login, so there are account details to show. */
     val hasAccount: Boolean = false,
     val hiddenChannelCount: Int = 0,
@@ -91,9 +93,9 @@ class SettingsViewModel @Inject constructor(
         combine(
             combine(playlistRepository.playlists, groups, hiddenChannels, ::Triple),
             settings.startMode,
-            combine(settings.logosEnabled, settings.matchFrameRate, ::Pair),
+            combine(settings.logosEnabled, settings.matchFrameRate, settings.refreshInterval, ::Triple),
             accountRepository.available,
-        ) { (playlists, groups, hidden), startMode, (logos, matchFrameRate), hasAccount ->
+        ) { (playlists, groups, hidden), startMode, (logos, matchFrameRate, refreshInterval), hasAccount ->
             SettingsUiState(
                 hiddenChannelCount = hidden.size,
                 playlistCount = playlists.size,
@@ -103,6 +105,7 @@ class SettingsViewModel @Inject constructor(
                 startMode = startMode,
                 logosEnabled = logos,
                 matchFrameRate = matchFrameRate,
+                refreshInterval = refreshInterval,
                 hasAccount = hasAccount,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())
@@ -114,6 +117,13 @@ class SettingsViewModel @Inject constructor(
 
     fun toggleLogos() {
         viewModelScope.launch { settings.setLogosEnabled(!settings.logosEnabled.value) }
+    }
+
+    /** OK on the refresh row: every day → every 3 days → every week → every day. */
+    fun nextRefreshInterval() {
+        val all = RefreshInterval.entries
+        val next = all[(settings.refreshInterval.value.ordinal + 1) % all.size]
+        viewModelScope.launch { settings.setRefreshInterval(next) }
     }
 
     fun toggleMatchFrameRate() {
