@@ -103,19 +103,20 @@ class PlaylistRepository @Inject constructor(
     }
 
     /**
-     * On app open: refreshes each playlist whose last successful refresh is as old as Settings →
-     * Playlist refresh allows (a day, 3 days or a week), so new and renamed channels arrive without
-     * a press. One that was never imported is left to the user; one that fails is tried again on
-     * the next open.
+     * On app open: refreshes the playlist on home when its last successful refresh is as old as
+     * Settings → Playlist refresh allows (a day, 3 days or a week), so new and renamed channels
+     * arrive without a press. The other playlists wait until they are picked: an expired one kept
+     * for later would fail on every open. One that was never imported is left to the user; one
+     * that fails is tried again on the next open.
      */
     fun refreshIfDue() {
         if (autoRefreshJob?.isActive == true) return
         autoRefreshJob = scope.launch {
             val maxAge = settings.loadRefreshInterval().days * DAY_MS
             val now = System.currentTimeMillis()
-            playlists.first()
-                .filter { playlist -> playlist.lastSync?.let { now - it >= maxAge } == true }
-                .forEach { refresh(it.id).join() }
+            activePlaylist.first()
+                ?.takeIf { playlist -> playlist.lastSync?.let { now - it >= maxAge } == true }
+                ?.let { refresh(it.id).join() }
         }
     }
 

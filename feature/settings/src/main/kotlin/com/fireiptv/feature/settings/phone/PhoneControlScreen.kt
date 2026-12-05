@@ -34,16 +34,19 @@ import kotlin.math.floor
 
 /**
  * Settings → Control from phone: a QR code for a page where the phone adds playlists, hides
- * groups and orders favourites. The page works while this screen is shown; Back stops it.
+ * groups and orders favourites. The page works from here on, on every screen, until the app goes
+ * to the background.
  */
 @Composable
 fun PhoneControlScreen(viewModel: PhoneControlViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val lastChange by viewModel.lastChange.collectAsStateWithLifecycle()
 
+    // Also on return from the background. Leaving the screen keeps the server running; the
+    // activity stops it when the app goes to the background.
     LifecycleStartEffect(viewModel) {
         viewModel.start()
-        onStopOrDispose { viewModel.stop() }
+        onStopOrDispose { }
     }
     // Sorting on the phone can take a while: the screen saver would hide the code and stop the page.
     val view = LocalView.current
@@ -90,7 +93,7 @@ fun PhoneControlScreen(viewModel: PhoneControlViewModel = hiltViewModel()) {
                     Text(current.url, style = MaterialTheme.typography.titleLarge)
                     Text(
                         "There you can add a playlist, hide groups and put favourites in order. " +
-                            "The page works while this screen is open; Back closes it.",
+                            "The page keeps working when you leave this screen, until the app goes to the background.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
