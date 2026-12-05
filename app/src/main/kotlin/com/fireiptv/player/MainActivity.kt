@@ -1,15 +1,18 @@
 package com.fireiptv.player
 
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -36,6 +39,7 @@ import com.fireiptv.feature.settings.groups.GroupsScreen
 import com.fireiptv.feature.settings.hidden.HiddenChannelsScreen
 import com.fireiptv.feature.settings.home.SettingsScreen
 import com.fireiptv.feature.settings.log.LogScreen
+import com.fireiptv.feature.settings.phone.PhoneControl
 import com.fireiptv.feature.settings.phone.PhoneControlScreen
 import com.fireiptv.feature.settings.playlists.AddPlaylistScreen
 import com.fireiptv.feature.settings.playlists.EditPlaylistScreen
@@ -53,6 +57,7 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var settingsRepository: SettingsRepository
     @Inject lateinit var updateRepository: UpdateRepository
     @Inject lateinit var dataUsage: DataUsageRepository
+    @Inject lateinit var phoneControl: PhoneControl
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -77,7 +82,7 @@ class MainActivity : ComponentActivity() {
                 val logosEnabled by settingsRepository.logosEnabled.collectAsStateWithLifecycle()
                 CompositionLocalProvider(LocalLogosEnabled provides logosEnabled) {
                     Surface(modifier = Modifier.fillMaxSize()) {
-                        AppNavigation(playlistRepository, prefillUrl)
+                        AppNavigation(playlistRepository, phoneControl, prefillUrl)
                     }
                 }
             }
@@ -94,6 +99,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         dataUsage.sampleSoon()
+        // The phone page answers only while the app is on the TV screen.
+        phoneControl.stop()
         super.onStop()
     }
 
@@ -123,7 +130,7 @@ private object Routes {
 }
 
 @Composable
-private fun AppNavigation(repository: PlaylistRepository, prefillUrl: String?) {
+private fun AppNavigation(repository: PlaylistRepository, phoneControl: PhoneControl, prefillUrl: String?) {
     val hasPlaylists by produceState<Boolean?>(initialValue = null) { value = repository.hasPlaylists() }
     val start = when (hasPlaylists) {
         null -> return // first frame only, while the database answers
@@ -132,6 +139,15 @@ private fun AppNavigation(repository: PlaylistRepository, prefillUrl: String?) {
     }
 
     val navController = rememberNavController()
+    val context = LocalContext.current
+    LaunchedEffect(navController) {
+        phoneControl.changes.collect { change ->
+            // The phone screen shows it already.
+            if (navController.currentDestination?.route != Routes.PHONE_CONTROL) {
+                Toast.makeText(context, change, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
     NavHost(navController, startDestination = start) {
         composable(Routes.BROWSE) {
             BrowseScreen(

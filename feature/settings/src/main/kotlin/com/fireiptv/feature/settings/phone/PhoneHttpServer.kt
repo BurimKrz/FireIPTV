@@ -29,8 +29,8 @@ class HttpResponse(val status: Int, val contentType: String, val body: ByteArray
 class HttpError(val status: Int, message: String) : Exception(message)
 
 /**
- * A small HTTP/1.1 server for the phone page, on the home network only while the phone screen is
- * open: one request per connection, bodies up to [MAX_BODY_BYTES]. The handler answers each
+ * A small HTTP/1.1 server for the phone page, on the home network only, run by [PhoneControl]:
+ * one request per connection, bodies up to [MAX_BODY_BYTES]. The handler answers each
  * request; an [HttpError] it throws becomes that status with the message as text.
  */
 class PhoneHttpServer(

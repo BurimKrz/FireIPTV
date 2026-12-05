@@ -90,8 +90,8 @@ fun SettingsScreen(
         )
         SettingRow(
             title = "Playlist refresh: " + refreshText(state.refreshInterval),
-            detail = "When the app opens, a playlist refreshed ${refreshAge(state.refreshInterval)} ago or more " +
-                "reloads by itself (about 0.7 MB). OK to change: every day, every 3 days or every week.",
+            detail = "When the app opens, the playlist on home reloads by itself if it was refreshed " +
+                "${refreshAge(state.refreshInterval)} ago or more (about 0.7 MB). OK to change: every day, every 3 days or every week.",
             onClick = { open(ROW_REFRESH, viewModel::nextRefreshInterval) },
             modifier = rowModifier.focusRequester(rows[ROW_REFRESH]),
         )
