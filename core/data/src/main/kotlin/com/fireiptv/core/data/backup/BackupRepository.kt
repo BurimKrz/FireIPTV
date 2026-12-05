@@ -19,6 +19,7 @@ import com.fireiptv.core.data.db.UserListEntity
 import com.fireiptv.core.data.db.UserListEntryEntity
 import com.fireiptv.core.data.playlist.ImportState
 import com.fireiptv.core.data.playlist.PlaylistRepository
+import com.fireiptv.core.data.settings.RefreshInterval
 import com.fireiptv.core.data.settings.SettingsRepository
 import com.fireiptv.core.data.settings.StartMode
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -94,6 +95,7 @@ class BackupRepository @Inject constructor(
                 json.name("startMode").value(settings.startMode.value.name)
                 json.name("logos").value(settings.logosEnabled.value)
                 json.name("matchFrameRate").value(settings.matchFrameRate.value)
+                json.name("refreshInterval").value(settings.refreshInterval.value.name)
                 json.endObject()
                 json.name("favorites").beginArray()
                 favorites.forEach { json.beginObject().name("url").value(it.streamUrl).name("name").value(it.name).name("order").value(it.sortOrder).endObject() }
@@ -195,6 +197,7 @@ class BackupRepository @Inject constructor(
         backup.startMode?.let { settings.setStartMode(it) }
         backup.logos?.let { settings.setLogosEnabled(it) }
         backup.matchFrameRate?.let { settings.setMatchFrameRate(it) }
+        backup.refreshInterval?.let { settings.setRefreshInterval(it) }
         return BackupSummary(backup.favorites.size, backup.categories.size, backup.hiddenGroups.size, backup.hiddenChannels.size, added)
     }
 
@@ -288,6 +291,7 @@ class BackupRepository @Inject constructor(
         val startMode: StartMode?,
         val logos: Boolean?,
         val matchFrameRate: Boolean?,
+        val refreshInterval: RefreshInterval?,
         val favorites: List<Entry>,
         val categories: List<Category>,
         val hiddenGroups: List<String>,
@@ -301,6 +305,7 @@ class BackupRepository @Inject constructor(
         var startMode: StartMode? = null
         var logos: Boolean? = null
         var matchFrameRate: Boolean? = null
+        var refreshInterval: RefreshInterval? = null
         var favorites = emptyList<Entry>()
         var categories = emptyList<Category>()
         var hiddenGroups = emptyList<String>()
@@ -322,6 +327,7 @@ class BackupRepository @Inject constructor(
                             "startMode" -> json.nextString().let { name -> startMode = StartMode.entries.firstOrNull { it.name == name } }
                             "logos" -> logos = json.nextBoolean()
                             "matchFrameRate" -> matchFrameRate = json.nextBoolean()
+                            "refreshInterval" -> json.nextString().let { name -> refreshInterval = RefreshInterval.entries.firstOrNull { it.name == name } }
                             else -> json.skipValue()
                         }
                     }
@@ -359,7 +365,7 @@ class BackupRepository @Inject constructor(
         }
         json.endObject()
         if (app != "FireIPTV") throw IllegalArgumentException("not a FireIPTV backup")
-        Backup(playlist, startMode, logos, matchFrameRate, favorites, categories, hiddenGroups, pinnedGroups, hiddenChannels)
+        Backup(playlist, startMode, logos, matchFrameRate, refreshInterval, favorites, categories, hiddenGroups, pinnedGroups, hiddenChannels)
     }
 
     private fun <T> JsonReader.readList(item: JsonReader.() -> T): List<T> {

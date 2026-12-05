@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FireIPTV</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f6f6f7; --card: #fff; --text: #1b1b1f; --muted: #6b6b73; --line: #e2e2e6;
+    --accent: #e8431c; --error: #c62828; --ok: #2e7d32;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #121214; --card: #1d1d21; --text: #ececf0; --muted: #9a9aa3; --line: #2e2e34; --error: #ef6b6b; --ok: #6cc070; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
+  header { position: sticky; top: 0; z-index: 2; background: var(--bg); padding: 12px 16px 0; border-bottom: 1px solid var(--line); }
+  h1 { margin: 0 0 8px; font-size: 20px; }
+  h1 span { color: var(--accent); }
+  nav { display: flex; gap: 4px; }
+  nav button { flex: 1; padding: 10px 4px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--muted); font: inherit; font-weight: 600; }
+  nav button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
+  main { padding: 16px; max-width: 640px; margin: 0 auto; }
+  section[hidden] { display: none; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+  .card h2 { margin: 0 0 12px; font-size: 17px; }
+  .muted { color: var(--muted); font-size: 14px; }
+  .banner { padding: 12px 16px; border-radius: 12px; margin-bottom: 16px; background: var(--card); border: 1px solid var(--error); color: var(--error); }
+  .banner.ok { border-color: var(--ok); color: var(--ok); }
+  label { display: block; font-size: 14px; font-weight: 600; margin: 12px 0 4px; }
+  input[type="text"], input[type="url"], input[type="search"] { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text); font: inherit; }
+  .field-error { color: var(--error); font-size: 14px; margin-top: 4px; }
+  .row-buttons { display: flex; gap: 8px; margin-top: 16px; }
+  button.primary, button.secondary { padding: 10px 16px; border-radius: 8px; font: inherit; font-weight: 600; }
+  button.primary { background: var(--accent); color: #fff; border: 0; }
+  button.secondary { background: none; color: var(--text); border: 1px solid var(--line); }
+  button:disabled { opacity: .5; }
+  .switch { display: flex; gap: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .switch button { flex: 1; padding: 8px; border: 0; background: none; color: var(--muted); font: inherit; }
+  .switch button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li.item { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+  li.item:first-child { border-top: 0; }
+  li.item .name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  li.item.dim .name { color: var(--muted); }
+  input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--accent); flex: none; }
+  .tag { font-size: 12px; font-weight: 700; color: var(--accent); border: 1px solid var(--accent); border-radius: 999px; padding: 1px 8px; flex: none; }
+  .handle { flex: none; width: 40px; height: 40px; display: grid; place-items: center; color: var(--muted); font-size: 22px; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+  li.dragging { background: var(--card); box-shadow: 0 4px 16px rgba(0,0,0,.25); border-radius: 8px; position: relative; z-index: 1; }
+  .number { width: 28px; text-align: right; color: var(--muted); font-size: 14px; flex: none; }
+</style>
+</head>
+<body>
+<header>
+  <h1><span>Fire</span>IPTV</h1>
+  <nav role="tablist">
+    <button role="tab" id="tab-playlists" aria-selected="true" data-section="playlists">Playlists</button>
+    <button role="tab" id="tab-groups" aria-selected="false" data-section="groups">Groups</button>
+    <button role="tab" id="tab-favourites" aria-selected="false" data-section="favourites">Favourites</button>
+  </nav>
+</header>
+<main>
+  <div id="banner" class="banner" hidden></div>
+
+  <section id="playlists">
+    <div class="card">
+      <h2>On the TV</h2>
+      <ul id="playlist-list"></ul>
+      <p id="import-status" class="muted" hidden></p>
+    </div>
+    <form id="add-form" class="card" autocomplete="off" novalidate>
+      <h2>Add a playlist</h2>
+      <div class="switch" role="group" aria-label="Playlist type">
+        <button type="button" id="type-xtream" aria-pressed="true">Xtream login</button>
+        <button type="button" id="type-m3u" aria-pressed="false">M3U link</button>
+      </div>
+      <div id="xtream-fields">
+        <label for="server">Server</label>
+        <input type="url" id="server" name="server" placeholder="http://provider.com:8080" autocapitalize="none" spellcheck="false">
+        <div class="field-error" data-for="server"></div>
+        <label for="username">Username</label>
+        <input type="text" id="username" name="username" autocapitalize="none" spellcheck="false">
+        <div class="field-error" data-for="username"></div>
+        <label for="password">Password</label>
+        <input type="text" id="password" name="password" autocapitalize="none" spellcheck="false">
+        <div class="field-error" data-for="password"></div>
+      </div>
+      <div id="m3u-fields" hidden>
+        <label for="m3u-name">Name (optional)</label>
+        <input type="text" id="m3u-name" name="name">
+        <label for="m3u-url">Playlist link</label>
+        <input type="url" id="m3u-url" name="url" placeholder="http://…/playlist.m3u" autocapitalize="none" spellcheck="false">
+        <div class="field-error" data-for="url"></div>
+      </div>
+      <div class="row-buttons"><button type="submit" class="primary" id="add-button">Add to the TV</button></div>
+      <p class="muted">The new playlist goes on the TV's home screen and its channels start loading.</p>
+    </form>
+  </section>
+
+  <section id="groups" hidden>
+    <div class="card">
+      <h2 id="groups-title">Groups</h2>
+      <p class="muted">Ticked groups are on the TV's home screen. Hidden ones are still found by search.</p>
+      <input type="search" id="group-filter" placeholder="Find a group" autocapitalize="none" spellcheck="false">
+      <div class="row-buttons">
+        <button type="button" class="secondary" id="show-all">Show all</button>
+        <button type="button" class="secondary" id="hide-all">Hide all</button>
+      </div>
+    </div>
+    <div class="card"><ul id="group-list"></ul></div>
+  </section>
+
+  <section id="favourites" hidden>
+    <div class="card">
+      <h2 id="favourites-title">Favourites</h2>
+      <p class="muted">Drag ☰ to move a channel. The new order is saved on the TV when you let go.</p>
+      <ul id="favourite-list"></ul>
+    </div>
+  </section>
+</main>
+
+<script>
+"use strict";
+
+const key = new URLSearchParams(location.search).get("k") || "";
+const $ = (id) => document.getElementById(id);
+let state = null;
+let dragging = false;
+let pollTimer = null;
+
+// Talking to the TV.
+
+class TvError extends Error {
+  constructor(status, message, fields) {
+    super(message);
+    this.status = status;
+    this.fields = fields;
+  }
+}
+
+async function api(method, path, body) {
+  let response;
+  try {
+    response = await fetch(path, {
+      method,
+      headers: body === undefined ? { "X-Key": key } : { "X-Key": key, "Content-Type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch (e) {
+    throw new TvError(0, "The TV isn't answering. On the TV, open Settings → Control from phone, then reload this page.");
+  }
+  const type = response.headers.get("Content-Type") || "";
+  if (response.ok) return response.json();
+  if (type.startsWith("application/json")) {
+    const json = await response.json();
+    throw new TvError(response.status, "Check the fields marked in red.", json.errors);
+  }
+  throw new TvError(response.status, await response.text());
+}
+
+function showBanner(text, ok) {
+  const banner = $("banner");
+  banner.textContent = text;
+  banner.className = ok ? "banner ok" : "banner";
+  banner.hidden = false;
+}
+
+function hideBanner() {
+  $("banner").hidden = true;
+}
+
+/** Shows what went wrong; a stale list (409) is reloaded so the next try works. */
+async function report(error) {
+  showBanner(error.message, false);
+  if (error.status === 409) await load();
+}
+
+async function load() {
+  try {
+    render(await api("GET", "/api/state"));
+  } catch (e) {
+    showBanner(e.message, false);
+  }
+}
+
+function render(next) {
+  state = next;
+  renderPlaylists();
+  renderGroups();
+  if (!dragging) renderFavourites();
+  // While a playlist loads, check on it every two seconds.
+  clearTimeout(pollTimer);
+  if (state.import && state.import.running) pollTimer = setTimeout(load, 2000);
+}
+
+// Tabs.
+
+document.querySelectorAll("nav button").forEach((tab) => {
+  tab.addEventListener("click", () => {
+    document.querySelectorAll("nav button").forEach((other) => {
+      const selected = other === tab;
+      other.setAttribute("aria-selected", String(selected));
+      $(other.dataset.section).hidden = !selected;
+    });
+    hideBanner();
+  });
+});
+
+// Playlists.
+
+function renderPlaylists() {
+  const list = $("playlist-list");
+  list.replaceChildren();
+  if (state.playlists.length === 0) {
+    list.append(item([text("name", "No playlist yet. Add one below.")]));
+  }
+  for (const playlist of state.playlists) {
+    const parts = [text("name", playlist.name), text("muted", `${playlist.channels.toLocaleString()} channels`)];
+    if (playlist.onHome) parts.push(text("tag", "On home"));
+    list.append(item(parts));
+  }
+  const status = $("import-status");
+  status.hidden = !state.import;
+  if (state.import) status.textContent = state.import.text;
+}
+
+let playlistType = "xtream";
+
+function setPlaylistType(type) {
+  playlistType = type;
+  $("type-xtream").setAttribute("aria-pressed", String(type === "xtream"));
+  $("type-m3u").setAttribute("aria-pressed", String(type === "m3u"));
+  $("xtream-fields").hidden = type !== "xtream";
+  $("m3u-fields").hidden = type !== "m3u";
+  showFieldErrors({});
+}
+
+$("type-xtream").addEventListener("click", () => setPlaylistType("xtream"));
+$("type-m3u").addEventListener("click", () => setPlaylistType("m3u"));
+
+function showFieldErrors(errors) {
+  document.querySelectorAll(".field-error").forEach((el) => {
+    el.textContent = errors[el.dataset.for] || "";
+  });
+}
+
+$("add-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const body = playlistType === "xtream"
+    ? { type: "xtream", server: $("server").value, username: $("username").value, password: $("password").value }
+    : { type: "m3u", name: $("m3u-name").value, url: $("m3u-url").value };
+  const button = $("add-button");
+  button.disabled = true;
+  try {
+    render(await api("POST", "/api/playlists", body));
+    $("add-form").reset();
+    showFieldErrors({});
+    showBanner("Added. It is on the TV's home screen, and its channels are loading.", true);
+  } catch (e) {
+    showFieldErrors(e.fields || {});
+    await report(e);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+// Groups.
+
+function renderGroups() {
+  const groups = state.groups;
+  const shown = groups.filter((g) => !g.hidden).length;
+  $("groups-title").textContent = state.onHome
+    ? `Groups of ${state.onHome}: ${shown} of ${groups.length} shown`
+    : "Groups: no playlist yet";
+  const filter = $("group-filter").value.trim().toLowerCase();
+  const list = $("group-list");
+  list.replaceChildren();
+  for (const group of groups) {
+    if (filter && !group.title.toLowerCase().includes(filter)) continue;
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.checked = !group.hidden;
+    box.id = `group-${group.id}`;
+    box.addEventListener("change", () => setGroupHidden(group, !box.checked, box));
+    const name = document.createElement("label");
+    name.className = "name";
+    name.htmlFor = box.id;
+    name.style.margin = "0";
+    name.style.fontWeight = "400";
+    name.textContent = group.title;
+    const row = item([box, name, text("muted", group.channels.toLocaleString())]);
+    if (group.hidden) row.classList.add("dim");
+    list.append(row);
+  }
+}
+
+async function setGroupHidden(group, hidden, box) {
+  box.disabled = true;
+  try {
+    render(await api("POST", "/api/groups/hidden", { id: group.id, hidden }));
+  } catch (e) {
+    box.checked = !group.hidden;
+    await report(e);
+  } finally {
+    box.disabled = false;
+  }
+}
+
+$("group-filter").addEventListener("input", renderGroups);
+
+async function setAllGroupsHidden(hidden) {
+  if (!confirm(hidden ? "Hide every group?" : "Show every group?")) return;
+  try {
+    render(await api("POST", "/api/groups/all-hidden", { hidden }));
+  } catch (e) {
+    await report(e);
+  }
+}
+
+$("show-all").addEventListener("click", () => setAllGroupsHidden(false));
+$("hide-all").addEventListener("click", () => setAllGroupsHidden(true));
+
+// Favourites: drag the handle; the order is sent when the finger lifts.
+
+function renderFavourites() {
+  const favourites = state.favourites;
+  $("favourites-title").textContent = favourites.length === 0
+    ? "Favourites: none yet"
+    : `Favourites: ${favourites.length}`;
+  const list = $("favourite-list");
+  list.replaceChildren();
+  if (favourites.length === 0) {
+    list.append(item([text("name muted", "On the TV, hold OK on a channel and choose Favourites.")]));
+  }
+  favourites.forEach((favourite, index) => {
+    const handle = text("handle", "☰");
+    handle.setAttribute("aria-label", `Move ${favourite.name}`);
+    const row = item([text("number", String(index + 1)), text("name", favourite.name), handle]);
+    row.dataset.key = favourite.key;
+    handle.addEventListener("pointerdown", (event) => startDrag(event, row));
+    list.append(row);
+  });
+}
+
+function startDrag(event, row) {
+  event.preventDefault();
+  dragging = true;
+  row.classList.add("dragging");
+  const list = $("favourite-list");
+  const before = [...list.children].map((li) => li.dataset.key).join();
+  let lastY = event.clientY;
+  let scrollFrame = null;
+
+  // Near the top or bottom of the screen, the page scrolls so a channel can travel the whole list.
+  const autoScroll = () => {
+    const edge = 80;
+    const speed = lastY < edge ? -12 : lastY > innerHeight - edge ? 12 : 0;
+    if (speed !== 0) {
+      scrollBy(0, speed);
+      moveTo(lastY);
+    }
+    scrollFrame = requestAnimationFrame(autoScroll);
+  };
+  scrollFrame = requestAnimationFrame(autoScroll);
+
+  const moveTo = (y) => {
+    const others = [...list.children].filter((li) => li !== row);
+    const after = others.find((li) => {
+      const box = li.getBoundingClientRect();
+      return y < box.top + box.height / 2;
+    });
+    if (after) list.insertBefore(row, after); else list.append(row);
+  };
+
+  // The window hears the finger: moving the row in the list ends any pointer capture on its handle.
+  const move = (e) => {
+    if (e.pointerId !== event.pointerId) return;
+    lastY = e.clientY;
+    moveTo(lastY);
+  };
+
+  const end = async (e) => {
+    if (e.pointerId !== event.pointerId) return;
+    removeEventListener("pointermove", move);
+    removeEventListener("pointerup", end);
+    removeEventListener("pointercancel", end);
+    cancelAnimationFrame(scrollFrame);
+    row.classList.remove("dragging");
+    dragging = false;
+    const keys = [...list.children].map((li) => li.dataset.key);
+    [...list.children].forEach((li, i) => { li.querySelector(".number").textContent = String(i + 1); });
+    if (keys.join() === before) return;
+    try {
+      render(await api("POST", "/api/favourites/order", { keys }));
+      showBanner("Order saved on the TV.", true);
+    } catch (e) {
+      await report(e);
+      renderFavourites();
+    }
+  };
+
+  addEventListener("pointermove", move);
+  addEventListener("pointerup", end);
+  addEventListener("pointercancel", end);
+}
+
+// Small DOM helpers. Text always goes in as text, never as HTML.
+
+function text(className, value) {
+  const span = document.createElement("span");
+  span.className = className;
+  span.textContent = value;
+  return span;
+}
+
+function item(children) {
+  const li = document.createElement("li");
+  li.className = "item";
+  li.append(...children);
+  return li;
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && !dragging) load();
+});
+
+if (!key) {
+  showBanner("This link has no key. On the TV, open Settings → Control from phone and scan the code.", false);
+} else {
+  load();
+}
+</script>
+</body>
+</html>

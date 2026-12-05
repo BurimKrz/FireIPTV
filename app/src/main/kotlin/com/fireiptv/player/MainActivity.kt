@@ -36,6 +36,7 @@ import com.fireiptv.feature.settings.groups.GroupsScreen
 import com.fireiptv.feature.settings.hidden.HiddenChannelsScreen
 import com.fireiptv.feature.settings.home.SettingsScreen
 import com.fireiptv.feature.settings.log.LogScreen
+import com.fireiptv.feature.settings.phone.PhoneControlScreen
 import com.fireiptv.feature.settings.playlists.AddPlaylistScreen
 import com.fireiptv.feature.settings.playlists.EditPlaylistScreen
 import com.fireiptv.feature.settings.playlists.EditPlaylistViewModel
@@ -87,8 +88,8 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         // At most one small request a day; nothing is downloaded until the user asks.
         updateRepository.checkIfDue()
-        // A playlist goes stale over weeks (new, moved or renamed channels): reload it once a week.
-        playlistRepository.refreshIfWeekOld()
+        // A playlist goes stale (new, moved or renamed channels): reload it as often as Settings says.
+        playlistRepository.refreshIfDue()
     }
 
     override fun onStop() {
@@ -115,6 +116,7 @@ private object Routes {
     const val HIDDEN_CHANNELS = "settings/hidden"
     const val ACCOUNT = "settings/account"
     const val LOG = "settings/log"
+    const val PHONE_CONTROL = "settings/phone"
     const val PLAYER = "player/{${PlayerViewModel.ARG_CHANNEL_ID}}?list={${PlayerViewModel.ARG_LIST}}"
 
     fun player(channelId: Long, list: ChannelList) = "player/$channelId?list=${list.encode()}"
@@ -162,6 +164,7 @@ private fun AppNavigation(repository: PlaylistRepository, prefillUrl: String?) {
                 onOpenHiddenChannels = { navController.navigate(Routes.HIDDEN_CHANNELS) },
                 onOpenAccount = { navController.navigate(Routes.ACCOUNT) },
                 onOpenLog = { navController.navigate(Routes.LOG) },
+                onOpenPhoneControl = { navController.navigate(Routes.PHONE_CONTROL) },
                 appVersion = BuildConfig.VERSION_NAME,
             )
         }
@@ -176,6 +179,9 @@ private fun AppNavigation(repository: PlaylistRepository, prefillUrl: String?) {
         }
         composable(Routes.LOG) {
             LogScreen()
+        }
+        composable(Routes.PHONE_CONTROL) {
+            PhoneControlScreen()
         }
         composable(Routes.PLAYLISTS) {
             PlaylistsScreen(

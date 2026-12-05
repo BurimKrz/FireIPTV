@@ -160,6 +160,30 @@ interface LibraryDao {
         return true
     }
 
+    /** Favourites as home lists them: in order, without ones whose channel is gone or hidden. */
+    @Query(
+        """
+        SELECT * FROM favorite f WHERE f.playlistId = :playlistId
+        AND EXISTS(SELECT 1 FROM channel c WHERE c.playlistId = f.playlistId AND c.streamUrl = f.streamUrl)
+        AND $FAVORITE_NOT_HIDDEN
+        ORDER BY f.sortOrder
+        """,
+    )
+    suspend fun shownFavorites(playlistId: Long): List<FavoriteEntity>
+
+    /**
+     * Puts the shown favourites in the order of [streamUrls], which must be exactly the shown ones.
+     * They trade their places among themselves, so ones not shown keep theirs. Returns false when
+     * the favourites changed since [streamUrls] was read.
+     */
+    @Transaction
+    suspend fun reorderFavorites(playlistId: Long, streamUrls: List<String>): Boolean {
+        val shown = shownFavorites(playlistId)
+        if (shown.size != streamUrls.size || shown.map { it.streamUrl }.toSet() != streamUrls.toSet()) return false
+        streamUrls.zip(shown.map { it.sortOrder }).forEach { (url, order) -> setFavoriteSortOrder(playlistId, url, order) }
+        return true
+    }
+
     @Query("SELECT MAX(sortOrder) FROM favorite WHERE playlistId = :playlistId")
     suspend fun lastFavoriteSortOrder(playlistId: Long): Long?
 

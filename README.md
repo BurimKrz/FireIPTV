@@ -65,10 +65,12 @@ After 3 hours without a key press it asks "Still watching?" and stops the stream
 
 | Row | Does |
 | --- | --- |
-| Playlists | Refresh (by itself once a week when the app opens, or when you press it), delete, add, **Edit** (name, Xtream login or M3U link; a new login or link reloads the channels), **Show on home** (the one shown is marked "On home") |
+| Playlists | Refresh (by itself when the app opens, as often as Playlist refresh says, or when you press it), delete, add, **Edit** (name, Xtream login or M3U link; a new login or link reloads the channels), **Show on home** (the one shown is marked "On home") |
+| Playlist refresh | Every day, every 3 days or every week (the default): how old a playlist may get before the app reloads it on opening. Nothing reloads while the app is closed |
 | Account | Status, expiry date and connections, from an Xtream provider |
 | Groups | Hide groups you never watch; search still finds their channels |
 | Hidden channels | Channels you hid one by one; OK shows one again |
+| Control from phone | A QR code for a page on your phone: add a playlist, hide groups, put favourites in order. See below |
 | Channel start | Fast (starts sooner) or Stable (pauses less on weak Wi-Fi) |
 | Channel logos | On (each downloads once, 50 MB cache) or Off (no logo downloads) |
 | Match frame rate | On: the screen switches to 50 Hz for 25/50 fps channels and 60 Hz for 30/60 fps, so motion is even (the picture goes black for about a second at each change). Off by default |
@@ -83,6 +85,12 @@ After 3 hours without a key press it asks "Still watching?" and stops the stream
 
 **Restore** adds the backup to what is there. After a reinstall, use **Restore from backup** on the first screen and allow "photos and media" when asked: the playlist is added, imported, and everything else follows.
 
+### Control from phone
+
+**Settings → Control from phone** shows a QR code. Scan it with the phone's camera (the phone must be on the same Wi-Fi as the stick) and a page opens in the phone's browser, with no app to install: **add a playlist** (Xtream login or M3U link) with the phone's keyboard, **hide or show groups** (with a search box), and **put favourites in order** by dragging them. Every change shows on the TV at once.
+
+The page is served by the stick itself, on your home network only, and only while that screen is open: Back closes it. The link carries a key that changes each time the screen opens, so an old link stops working. Nothing goes over the internet.
+
 ## Data use
 
 Measured with an Xtream provider (MPEG-TS):
@@ -92,7 +100,7 @@ Measured with an Xtream provider (MPEG-TS):
 | Watching HD | about 1.1 GB per hour |
 | Watching SD | about 0.7 GB per hour |
 | Opening a channel | 2–3 MB extra at the start |
-| Refreshing the playlist, once a week when the app opens or when you press Refresh | about 0.7 MB |
+| Refreshing the playlist, when the app opens (every day, 3 days or week, as set) or when you press Refresh | about 0.7 MB |
 | A channel logo, the first time | about 25 KB |
 | Update check, at most once a day when the app opens | a few KB |
 | Home, Settings, stopped, in the background | nothing |
