@@ -29,6 +29,9 @@ data class GroupSummary(val id: Long, val title: String, val channelCount: Int, 
 /** A pinned group's title, so a refresh (which recreates groups) can pin it again. */
 data class GroupPin(val title: String, val pinnedAt: Long)
 
+/** A channel from an import, in the group at [groupIndex] of the import's groups, before either is saved. */
+data class NewChannel(val groupIndex: Int?, val channel: ChannelEntity)
+
 /** The columns the channel list shows, so paging doesn't load stream URLs and catch-up fields. */
 data class ChannelListItem(
     val id: Long,
@@ -102,11 +105,11 @@ interface PlaylistDao {
     @Query("DELETE FROM channel_group WHERE playlistId = :playlistId")
     suspend fun deleteGroups(playlistId: Long)
 
-    @Query("UPDATE channel SET playlistId = :to WHERE playlistId = :from")
-    suspend fun moveChannels(from: Long, to: Long)
+    @Insert
+    suspend fun insertGroups(groups: List<GroupEntity>): List<Long>
 
-    @Query("UPDATE channel_group SET playlistId = :to WHERE playlistId = :from")
-    suspend fun moveGroups(from: Long, to: Long)
+    @Insert
+    suspend fun insertChannels(channels: List<ChannelEntity>)
 
     @Query("SELECT title FROM channel_group WHERE playlistId = :playlistId AND hidden = 1")
     suspend fun hiddenGroupTitles(playlistId: Long): List<String>
@@ -121,29 +124,28 @@ interface PlaylistDao {
     suspend fun pinGroup(playlistId: Long, title: String, pinnedAt: Long)
 
     /**
-     * Replaces [targetId]'s channels and groups with the staging playlist's, in one transaction.
+     * Replaces the playlist's groups and channels with [groups] and [channels], in one transaction.
      * Groups the user hid stay hidden, and pinned ones pinned, matched by title.
      */
     @Transaction
-    suspend fun swapStaging(stagingId: Long, targetId: Long) {
-        val hidden = hiddenGroupTitles(targetId)
-        val pins = groupPins(targetId)
-        deleteChannels(targetId)
-        deleteGroups(targetId)
-        moveGroups(stagingId, targetId)
-        moveChannels(stagingId, targetId)
-        delete(stagingId)
+    suspend fun replaceChannels(playlistId: Long, groups: List<GroupEntity>, channels: List<NewChannel>) {
+        val hidden = hiddenGroupTitles(playlistId)
+        val pins = groupPins(playlistId)
+        deleteChannels(playlistId)
+        deleteGroups(playlistId)
+        val groupIds = insertGroups(groups)
+        insertChannels(channels.map { it.channel.copy(groupId = it.groupIndex?.let(groupIds::get)) })
         // Old Android caps a query at 999 arguments.
-        hidden.chunked(500).forEach { hideGroups(targetId, it) }
-        pins.forEach { pinGroup(targetId, it.title, it.pinnedAt) }
+        hidden.chunked(500).forEach { hideGroups(playlistId, it) }
+        pins.forEach { pinGroup(playlistId, it.title, it.pinnedAt) }
     }
 }
 
 @Dao
 interface GroupDao {
 
-    @Insert
-    suspend fun insert(group: GroupEntity): Long
+    @Query("SELECT * FROM channel_group WHERE playlistId = :playlistId")
+    suspend fun all(playlistId: Long): List<GroupEntity>
 
     @Query("SELECT * FROM channel_group WHERE playlistId = :playlistId AND hidden = 0 ORDER BY sortOrder")
     fun observeGroups(playlistId: Long): Flow<List<GroupEntity>>
@@ -185,8 +187,8 @@ interface GroupDao {
 @Dao
 interface ChannelDao {
 
-    @Insert
-    suspend fun insertAll(channels: List<ChannelEntity>)
+    @Query("SELECT * FROM channel WHERE playlistId = :playlistId ORDER BY sortOrder")
+    suspend fun all(playlistId: Long): List<ChannelEntity>
 
     @Query("SELECT * FROM channel WHERE playlistId = :playlistId ORDER BY sortOrder")
     fun pageByPlaylist(playlistId: Long): PagingSource<Int, ChannelEntity>

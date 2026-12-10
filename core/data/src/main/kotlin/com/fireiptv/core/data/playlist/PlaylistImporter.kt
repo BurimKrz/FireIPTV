@@ -1,17 +1,18 @@
 package com.fireiptv.core.data.playlist
 
+import android.os.Process
 import android.util.JsonReader
 import androidx.room.withTransaction
 import com.fireiptv.core.data.db.ChannelEntity
 import com.fireiptv.core.data.db.GroupEntity
+import com.fireiptv.core.data.db.NewChannel
 import com.fireiptv.core.data.db.PlayerDatabase
 import com.fireiptv.core.data.db.PlaylistEntity
 import com.fireiptv.core.data.playlist.xtream.XtreamAccount
 import com.fireiptv.core.data.playlist.xtream.XtreamJson
 import com.fireiptv.core.parser.m3u.M3uEntry
 import com.fireiptv.core.parser.m3u.M3uParser
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -28,6 +29,7 @@ import okio.GzipSource
 import okio.Source
 import okio.buffer
 import java.io.IOException
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 
@@ -41,20 +43,20 @@ sealed interface ImportOutcome {
         /** Xtream movie and series entries, left out because v1 is live TV only. */
         val skippedVod: Int = 0,
     ) : ImportOutcome
-    /** The server answered 304: the playlist hasn't changed since the last sync. */
+    /** The playlist hasn't changed since the last sync: the server answered 304, or sent the same channels. */
     data object NotModified : ImportOutcome
 }
 
 class ImportException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
 /**
- * Downloads a playlist and streams it into Room in batches.
+ * Downloads a playlist and saves it in Room.
  *
  * Xtream `get.php` / `player_api.php` links go through the Xtream API, which returns live channels
- * only; anything else is read as M3U. A playlist with no channels yet is written in place, so lists
- * fill in while the import runs. A refresh is written to a hidden staging playlist and swapped in
- * with one transaction at the end, so the UI never sees a half-built list and a failed refresh
- * leaves the old one intact.
+ * only; anything else is read as M3U. The channels are read into memory on a low-priority thread,
+ * then saved in one transaction: the screens query the channels again once, not after every
+ * batch, a failed import leaves the old list intact, and a list that came back the same isn't
+ * written at all. Slow TVs need all three to keep playing while a refresh runs.
  */
 class PlaylistImporter @Inject constructor(
     private val db: PlayerDatabase,
@@ -71,17 +73,17 @@ class PlaylistImporter @Inject constructor(
     suspend fun import(
         playlistId: Long,
         onProgress: suspend (ImportProgress) -> Unit = {},
-    ): ImportOutcome = withContext(Dispatchers.IO) {
+    ): ImportOutcome = withContext(IMPORT_DISPATCHER) {
         val playlist = playlistDao.get(playlistId) ?: throw ImportException("Playlist $playlistId not found")
         val xtream = XtreamAccount.fromUrl(playlist.url)
         if (xtream != null) importXtream(playlist, xtream, onProgress) else importM3u(playlist, onProgress)
     }
 
     private suspend fun importM3u(playlist: PlaylistEntity, onProgress: suspend (ImportProgress) -> Unit): ImportOutcome {
-        val inPlace = channelDao.count(playlist.id) == 0
+        val imported = channelDao.count(playlist.id) > 0
         val request = Request.Builder().url(playlist.url).apply {
             playlist.userAgent?.let { header("User-Agent", it) }
-            if (!inPlace) {
+            if (imported) {
                 playlist.etag?.let { header("If-None-Match", it) }
                 playlist.lastModified?.let { header("If-Modified-Since", it) }
             }
@@ -100,25 +102,33 @@ class PlaylistImporter @Inject constructor(
             var epgUrl: String? = null
             var skippedLines = 0
 
-            val written = writeChannels(playlist, inPlace, emptyMessage = "No channels found. Is this an M3U playlist?") { sink ->
+            val list = ChannelCollector(playlist.id, groupOrder = emptyMap())
+            try {
                 val result = M3uParser.parse(source, onHeader = { epgUrl = it.epgUrls.firstOrNull() }) { entry ->
                     when {
-                        entry.isXtreamVod() -> sink.skipVod()
-                        isProviderAccountInfo(entry.groupTitle) || isProviderAccountInfo(entry.name) -> Unit
-                        else -> sink.add(entry, groupKey = entry.groupTitle)
+                        entry.isXtreamVod() -> list.skipVod()
+                        isProviderAccountInfo(entry.groupTitle) || isProviderAccountInfo(entry.name) -> list.skipInfo()
+                        else -> list.add(entry, groupKey = entry.groupTitle)
                     }
-                    if (sink.flushedBatch) onProgress(ImportProgress(counter.bytesRead, body.contentLength(), sink.count))
+                    if (list.atProgressStep) onProgress(ImportProgress(counter.bytesRead, body.contentLength(), list.channels.size))
                 }
                 skippedLines = result.skippedLines
+            } catch (e: IOException) {
+                throw ImportException("Download failed: ${e.message}", e)
             }
-            finish(playlist, inPlace, written) {
+            if (list.channels.isEmpty()) throw ImportException("No channels found. Is this an M3U playlist?")
+            val changed = save(playlist, list) {
                 copy(
                     epgUrl = epgUrl ?: this.epgUrl,
                     etag = response.header("ETag"),
                     lastModified = response.header("Last-Modified"),
                 )
             }
-            ImportOutcome.Imported(written.channels, written.groups, skippedLines, written.skippedVod)
+            if (changed) {
+                ImportOutcome.Imported(list.channels.size, list.groups.size, skippedLines, list.skippedVod)
+            } else {
+                ImportOutcome.NotModified
+            }
         }
     }
 
@@ -142,13 +152,13 @@ class PlaylistImporter @Inject constructor(
         val categoryNames = categories.associate { it.id to it.name }
         val categoryOrder = categories.withIndex().associate { (index, category) -> category.id to index }
 
-        val inPlace = channelDao.count(playlist.id) == 0
-        val written = writeChannels(playlist, inPlace, emptyMessage = "The provider returned no live channels") { sink ->
-            sink.groupOrder = categoryOrder
-            fetchJson(account.apiUrl("get_live_streams"), playlist) { reader ->
-                XtreamJson.readLiveStreams(reader) { stream ->
-                    if (stream.type != null && stream.type != "live") return@readLiveStreams
-                    if (stream.categoryId in infoCategoryIds || isProviderAccountInfo(stream.name)) return@readLiveStreams
+        val list = ChannelCollector(playlist.id, groupOrder = categoryOrder)
+        fetchJson(account.apiUrl("get_live_streams"), playlist) { reader ->
+            XtreamJson.readLiveStreams(reader) { stream ->
+                if (stream.type != null && stream.type != "live") return@readLiveStreams
+                if (stream.categoryId in infoCategoryIds || isProviderAccountInfo(stream.name)) {
+                    list.skipInfo()
+                } else {
                     val entry = M3uEntry(
                         name = stream.name.ifEmpty { "Channel ${stream.streamId}" },
                         url = account.liveStreamUrl(stream.streamId, extension),
@@ -157,13 +167,14 @@ class PlaylistImporter @Inject constructor(
                         tvgLogo = stream.icon,
                         groupTitle = stream.categoryId?.let { categoryNames[it] },
                     )
-                    sink.add(entry, groupKey = stream.categoryId?.takeIf { it in categoryNames })
-                    if (sink.flushedBatch) onProgress(ImportProgress(bytesRead = 0, totalBytes = -1, sink.count))
+                    list.add(entry, groupKey = stream.categoryId?.takeIf { it in categoryNames })
                 }
+                if (list.atProgressStep) onProgress(ImportProgress(bytesRead = 0, totalBytes = -1, list.channels.size))
             }
         }
-        finish(playlist, inPlace, written) { copy(etag = null, lastModified = null, accountExpiresAt = user.expiresAt) }
-        return ImportOutcome.Imported(written.channels, written.groups, skippedLines = 0)
+        if (list.channels.isEmpty()) throw ImportException("The provider returned no live channels")
+        val changed = save(playlist, list) { copy(etag = null, lastModified = null, accountExpiresAt = user.expiresAt) }
+        return if (changed) ImportOutcome.Imported(list.channels.size, list.groups.size, skippedLines = 0) else ImportOutcome.NotModified
     }
 
     private suspend fun <T> fetchJson(url: HttpUrl, playlist: PlaylistEntity, read: suspend (JsonReader) -> T): T {
@@ -200,97 +211,76 @@ class PlaylistImporter @Inject constructor(
         throw ImportException("Couldn't reach the server: ${lastError?.message ?: "server error"}", lastError)
     }
 
-    private class Written(val channels: Int, val groups: Int, val skippedVod: Int, val targetId: Long)
-
-    /** Runs [produce] into a [ChannelSink]; on any failure removes what it wrote. */
-    private suspend fun writeChannels(
-        playlist: PlaylistEntity,
-        inPlace: Boolean,
-        emptyMessage: String,
-        produce: suspend (ChannelSink) -> Unit,
-    ): Written {
-        val targetId = if (inPlace) playlist.id else playlistDao.insert(playlist.copy(id = 0, isStaging = true))
-        try {
-            val sink = ChannelSink(targetId)
-            produce(sink)
-            sink.flush()
-            if (sink.count == 0) throw ImportException(emptyMessage)
-            return Written(sink.count, sink.groupCount, sink.skippedVod, targetId)
-        } catch (e: Throwable) {
-            withContext(NonCancellable) {
-                if (inPlace) {
-                    playlistDao.deleteChannels(playlist.id)
-                    playlistDao.deleteGroups(playlist.id)
-                } else {
-                    playlistDao.delete(targetId) // cascades to the staging channels
-                }
-            }
-            if (e is IOException) throw ImportException("Download failed: ${e.message}", e)
-            throw e
-        }
-    }
-
-    private suspend fun finish(
-        playlist: PlaylistEntity,
-        inPlace: Boolean,
-        written: Written,
-        update: PlaylistEntity.() -> PlaylistEntity,
-    ) {
+    /**
+     * Saves [list] in place of the playlist's channels and groups, in one transaction, unless it is
+     * the same as the saved one; either way the playlist gets [update] and a new sync time.
+     * Returns whether the channels changed.
+     */
+    private suspend fun save(playlist: PlaylistEntity, list: ChannelCollector, update: PlaylistEntity.() -> PlaylistEntity): Boolean =
         db.withTransaction {
-            if (!inPlace) playlistDao.swapStaging(stagingId = written.targetId, targetId = playlist.id)
-            db.libraryDao().relinkAfterImport(playlist.id)
-            db.userListDao().relinkAfterImport(playlist.id)
+            val changed = !isSameList(list, groupDao.all(playlist.id), channelDao.all(playlist.id))
+            if (changed) {
+                playlistDao.replaceChannels(playlist.id, list.groups, list.channels)
+                db.libraryDao().relinkAfterImport(playlist.id)
+                db.userListDao().relinkAfterImport(playlist.id)
+            }
             playlistDao.update(playlist.update().copy(lastSync = System.currentTimeMillis()))
+            changed
+        }
+
+    /** Whether [list] holds the same channels, in the same groups and order, as [savedChannels]. */
+    private fun isSameList(list: ChannelCollector, savedGroups: List<GroupEntity>, savedChannels: List<ChannelEntity>): Boolean {
+        if (savedChannels.size != list.channels.size || savedGroups.size != list.groups.size) return false
+        val savedGroupsById = savedGroups.associateBy { it.id }
+        return savedChannels.zip(list.channels).all { (saved, new) ->
+            val savedGroup = saved.groupId?.let { savedGroupsById[it] }
+            val newGroup = new.groupIndex?.let { list.groups[it] }
+            saved.copy(id = 0, groupId = null) == new.channel &&
+                savedGroup?.title == newGroup?.title && savedGroup?.sortOrder == newGroup?.sortOrder
         }
     }
 
-    /** Batches channels into Room and creates groups on first sight. */
-    private inner class ChannelSink(private val playlistId: Long) {
-        private val groupIds = HashMap<String, Long>()
-        private val batch = ArrayList<ChannelEntity>(BATCH_SIZE)
-
+    /** Collects channels in memory and creates groups on first sight. */
+    private inner class ChannelCollector(
+        private val playlistId: Long,
         /** Preferred group order by key (Xtream category order); unknown keys go after, in order seen. */
-        var groupOrder: Map<String, Int> = emptyMap()
-        var count = 0
-            private set
+        private val groupOrder: Map<String, Int>,
+    ) {
+        private val groupIndexes = HashMap<String, Int>()
+        val groups = ArrayList<GroupEntity>()
+        val channels = ArrayList<NewChannel>()
         var skippedVod = 0
             private set
 
-        /** True right after an [add] that wrote a batch; callers report progress then. */
-        var flushedBatch = false
+        /** True right after an [add] that completed another [PROGRESS_STEP] channels; callers report progress then. */
+        var atProgressStep = false
             private set
-        val groupCount: Int get() = groupIds.size
 
         fun skipVod() {
             skippedVod++
-            flushedBatch = false
+            atProgressStep = false
+        }
+
+        fun skipInfo() {
+            atProgressStep = false
         }
 
         suspend fun add(entry: M3uEntry, groupKey: String?) {
-            val groupId = groupKey?.let { key ->
-                groupIds.getOrPut(key) {
-                    val order = groupOrder[key] ?: (groupOrder.size + groupIds.size)
-                    groupDao.insert(GroupEntity(playlistId = playlistId, title = entry.groupTitle ?: key, sortOrder = order))
+            val groupIndex = groupKey?.let { key ->
+                groupIndexes.getOrPut(key) {
+                    groups += GroupEntity(playlistId = playlistId, title = entry.groupTitle ?: key, sortOrder = groupOrder[key] ?: (groupOrder.size + groups.size))
+                    groups.lastIndex
                 }
             }
-            batch += entry.toChannel(playlistId, groupId, sortOrder = count++)
-            flushedBatch = batch.size == BATCH_SIZE
-            if (flushedBatch) {
-                currentCoroutineContext().ensureActive()
-                flush()
-            }
-        }
-
-        suspend fun flush() {
-            if (batch.isEmpty()) return
-            channelDao.insertAll(batch)
-            batch.clear()
+            channels += NewChannel(groupIndex, entry.toChannel(playlistId, sortOrder = channels.size))
+            atProgressStep = channels.size % PROGRESS_STEP == 0
+            if (atProgressStep) currentCoroutineContext().ensureActive()
         }
     }
 
-    private fun M3uEntry.toChannel(playlistId: Long, groupId: Long?, sortOrder: Int) = ChannelEntity(
+    private fun M3uEntry.toChannel(playlistId: Long, sortOrder: Int) = ChannelEntity(
         playlistId = playlistId,
-        groupId = groupId,
+        groupId = null,
         name = name,
         number = tvgChno,
         streamUrl = url,
@@ -320,7 +310,15 @@ class PlaylistImporter @Inject constructor(
     }
 
     private companion object {
-        const val BATCH_SIZE = 1_000
+        const val PROGRESS_STEP = 1_000
+
+        // Parsing a big list takes seconds of CPU on a slow TV: the player and the screen go first.
+        val IMPORT_DISPATCHER = Executors.newSingleThreadExecutor { task ->
+            Thread({
+                Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND)
+                task.run()
+            }, "playlist-import")
+        }.asCoroutineDispatcher()
         val RETRY_DELAYS_MS = longArrayOf(2_000, 5_000)
         val GZIP_MAGIC = "1f8b".decodeHex()
     }

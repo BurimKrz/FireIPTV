@@ -5,7 +5,9 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.fireiptv.core.data.db.PlayerDatabase
 import com.fireiptv.core.data.db.PlaylistEntity
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
@@ -80,6 +82,23 @@ class PlaylistImporterTest {
     }
 
     @Test
+    fun refreshOf30kChannels() = runTest(timeout = 2.minutes) {
+        server.enqueue(MockResponse().setBody(playlist(30_000)))
+        server.enqueue(MockResponse().setBody(playlist(30_000, prefix = "New")))
+        val id = addPlaylist()
+        importer.import(id)
+        // Home's groups column, which reruns its query whenever the channel table changes.
+        var homeQueries = 0
+        backgroundScope.launch(Dispatchers.IO) { db.groupDao().observeSummaries(id).collect { homeQueries++ } }
+
+        val started = System.nanoTime()
+        importer.import(id)
+        Log.i("PlaylistImporterTest", "30k refresh took ${(System.nanoTime() - started) / 1_000_000} ms, home queries $homeQueries")
+
+        assertEquals(30_000, db.channelDao().count(id))
+    }
+
+    @Test
     fun refreshSwapsInTheNewList() = runTest {
         server.enqueue(MockResponse().setBody(playlist(100, prefix = "Old")).setHeader("ETag", "\"v1\""))
         server.enqueue(MockResponse().setBody(playlist(250, groups = 5, prefix = "New")).setHeader("ETag", "\"v2\""))
@@ -106,6 +125,20 @@ class PlaylistImporterTest {
         importer.import(id)
         assertEquals(ImportOutcome.NotModified, importer.import(id))
         assertEquals(10, db.channelDao().count(id))
+    }
+
+    @Test
+    fun sameListIsNotWrittenAgain() = runTest {
+        server.enqueue(MockResponse().setBody(playlist(100)))
+        server.enqueue(MockResponse().setBody(playlist(100)))
+        val id = addPlaylist()
+        importer.import(id)
+        val ids = db.channelDao().all(id).map { it.id }
+        val firstSync = db.playlistDao().get(id)!!.lastSync!!
+
+        assertEquals(ImportOutcome.NotModified, importer.import(id))
+        assertEquals(ids, db.channelDao().all(id).map { it.id })
+        assertTrue(db.playlistDao().get(id)!!.lastSync!! >= firstSync)
     }
 
     @Test
