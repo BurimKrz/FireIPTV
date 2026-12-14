@@ -2,7 +2,7 @@
 
 A live-TV player for Amazon Fire TV. It plays your own M3U playlist or Xtream login; it ships no channels and no TV guide, and nothing uses the internet unless you are watching or press a button.
 
-Made for one Fire TV Stick 4K (2nd gen, Fire OS 8.1) and installed by sideloading, not through the Appstore. Version 1.0.0.
+Made for one Fire TV Stick 4K (2nd gen, Fire OS 8.1) and installed by sideloading, not through the Appstore. Version 1.0.7; what each version changed is in [RELEASES.md](RELEASES.md).
 
 ## Install
 
@@ -10,7 +10,7 @@ Once the app is on the stick, new versions come through **Settings → Updates**
 
 1. Install **Downloader** (by AFTVnews) from the Amazon Appstore.
 2. On the stick: **Settings → My Fire TV → Developer options → Install unknown apps**, allow Downloader. (No Developer options? **Settings → My Fire TV → About**, click the device name 7 times.)
-3. In Downloader, open the APK link from the [latest release](https://github.com/BurimKrz/FireIPTV/releases/latest), e.g. `https://github.com/BurimKrz/FireIPTV/releases/download/v1.0.0/FireIPTV-1.0.0.apk`, and choose **Install**.
+3. In Downloader, open the APK link from the [latest release](https://github.com/BurimKrz/FireIPTV/releases/latest), e.g. `https://github.com/BurimKrz/FireIPTV/releases/download/v1.0.7/FireIPTV-1.0.7.apk`, and choose **Install**.
 
 The app appears as **FireIPTV** under **Apps**.
 
@@ -49,7 +49,7 @@ adb shell "am start -n com.fireiptv.player/.MainActivity --es playlist_url 'http
 | --- | --- |
 | Up / Down, CH+ / CH- | Previous / next channel in the list you came from (hidden channels are skipped) |
 | Left / Right | The list at the side; Up/Down and OK pick a channel, Back closes it |
-| OK | Shows the banner (number, name, resolution, data rate) |
+| OK | Shows the banner (name, resolution, frame rate, data rate, the screen's Hz) |
 | Menu (☰) | Favourite on or off |
 | Play/Pause | Stops the stream (no data used), or starts it again |
 | Fast-forward (⏩) | Sleep timer: off, 30, 60, 90 minutes |
@@ -132,7 +132,7 @@ Debug and release builds have different keys: switching a device between them ne
 
 **Two apps.** The `stable` and `beta` flavors build FireIPTV (`com.fireiptv.player`) and FireIPTV Beta (`com.fireiptv.player.beta`, BETA badge, its own data, settings and backup file). They install side by side; Beta's Restore can also read FireIPTV's backup. `AppEdition` tells the code which one is running.
 
-**Branches and releases.** New work happens on `Beta`; `dev` and `main` carry FireIPTV's stable releases and fixes (merge `dev` into `Beta` after each one). CI builds both branches; CI (`.github/workflows/ci.yml`) builds, lints and tests every push and pull request. A release: raise `appVersion` in `app/build.gradle.kts`, merge `dev` into `main` by pull request, then `git tag v<version> && git push origin v<version>`. `release.yml` builds the signed APK from four secrets (`FIREIPTV_KEYSTORE_BASE64`, `FIREIPTV_KEYSTORE_PASSWORD`, `FIREIPTV_KEY_ALIAS`, `FIREIPTV_KEY_PASSWORD`) and publishes `FireIPTV-<version>.apk`; the app finds it. "base64: invalid input" means the first secret was pasted wrong.
+**Branches and releases.** New work goes on `Beta` and ships as FireIPTV Beta first. Once it works on the TV, raise `appVersion` in `app/build.gradle.kts`, bring `main` and `dev` up to `Beta`, then `git tag v<version> && git push origin v<version>`. CI (`.github/workflows/ci.yml`) builds, lints and tests every push to `dev` and `Beta` and every pull request. `release.yml` builds the signed APK from four secrets (`FIREIPTV_KEYSTORE_BASE64`, `FIREIPTV_KEYSTORE_PASSWORD`, `FIREIPTV_KEY_ALIAS`, `FIREIPTV_KEY_PASSWORD`) and publishes `FireIPTV-<version>.apk`; the app finds it. "base64: invalid input" means the first secret was pasted wrong.
 
 A beta release: raise `betaVersion` (`1.1.0-beta.N`) on `Beta`, then tag `v<betaVersion>`. `release.yml` builds the beta flavor and publishes `FireIPTV-Beta-<version>.apk` as a GitHub pre-release. FireIPTV only reads GitHub's "latest" release, which is never a pre-release; FireIPTV Beta reads only pre-releases.
 
