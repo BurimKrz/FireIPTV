@@ -25,8 +25,11 @@ sealed interface PhoneControlState {
     data class Failed(val message: String) : PhoneControlState
 }
 
+/** Something the phone changed, in words for the TV; [playlistSaved] when it added or edited a playlist. */
+data class PhoneChange(val text: String, val playlistSaved: Boolean)
+
 /**
- * The phone page's server for the whole app: Settings → Control from phone [start]s it, and it
+ * The phone page's server for the whole app: the phone screen [start]s it, and it
  * keeps answering on every screen until the app leaves the screen ([stop], from the activity).
  * The key stays the same for the app's life, so a phone that scanned it works again when the
  * phone screen is opened after the app was in the background.
@@ -41,7 +44,7 @@ class PhoneControl @Inject constructor(
     private val key = newKey()
     private val _state = MutableStateFlow<PhoneControlState>(PhoneControlState.Stopped)
     private val _lastChange = MutableStateFlow<String?>(null)
-    private val _changes = MutableSharedFlow<String>(extraBufferCapacity = CHANGES_BUFFER)
+    private val _changes = MutableSharedFlow<PhoneChange>(extraBufferCapacity = CHANGES_BUFFER)
 
     val state: StateFlow<PhoneControlState> = _state.asStateFlow()
 
@@ -49,12 +52,12 @@ class PhoneControl @Inject constructor(
     val lastChange: StateFlow<String?> = _lastChange.asStateFlow()
 
     /** Each change the phone makes, as it happens, for a notice on the other screens. */
-    val changes: SharedFlow<String> = _changes.asSharedFlow()
+    val changes: SharedFlow<PhoneChange> = _changes.asSharedFlow()
 
     private val server = PhoneHttpServer(
         handle = { request ->
             api.handle(request, key) { change ->
-                _lastChange.value = change
+                _lastChange.value = change.text
                 _changes.tryEmit(change)
             }
         },

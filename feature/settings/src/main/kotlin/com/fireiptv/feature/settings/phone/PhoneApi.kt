@@ -3,11 +3,15 @@ package com.fireiptv.feature.settings.phone
 import android.content.Context
 import com.fireiptv.core.data.channel.ChannelRepository
 import com.fireiptv.core.data.db.FavoriteEntity
+import com.fireiptv.core.data.db.PlaylistEntity
 import com.fireiptv.core.data.playlist.ImportOutcome
 import com.fireiptv.core.data.playlist.ImportState
 import com.fireiptv.core.data.playlist.PlaylistRepository
+import com.fireiptv.core.data.playlist.parseXtreamLogin
 import com.fireiptv.feature.settings.playlists.XtreamForm
+import com.fireiptv.feature.settings.playlists.XtreamFormErrors
 import com.fireiptv.feature.settings.playlists.checkXtreamForm
+import com.fireiptv.feature.settings.playlists.keepSameLogin
 import com.fireiptv.feature.settings.playlists.m3uUrlError
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.first
@@ -19,9 +23,10 @@ import javax.inject.Inject
 
 /**
  * What the phone page can do, as JSON over [PhoneHttpServer]: read the playlists, groups and
- * favourites of the playlist on home, add a playlist, hide or show groups, and put favourites in a
- * new order. Every /api/ request carries the screen's key in an `X-Key` header. Stream links
- * hold the provider login, so they never leave the TV: favourites go out under a hash of theirs.
+ * favourites of the playlist on home, add or edit a playlist, pick the one on home, hide or show groups, and put favourites in a
+ * new order. Every /api/ request carries the screen's key in an `X-Key` header. Passwords,
+ * M3U links and stream links (which hold the login) never leave the TV: the page only learns a
+ * playlist's server and username, and favourites go out under a hash of their link.
  */
 class PhoneApi @Inject constructor(
     @param:ApplicationContext private val context: Context,
@@ -31,7 +36,7 @@ class PhoneApi @Inject constructor(
     private val page: ByteArray by lazy { context.assets.open(PAGE_ASSET).use { it.readBytes() } }
 
     /** Answers [request]; [onChange] hears what the phone changed, in words for the TV screen. */
-    suspend fun handle(request: HttpRequest, key: String, onChange: (String) -> Unit): HttpResponse {
+    suspend fun handle(request: HttpRequest, key: String, onChange: (PhoneChange) -> Unit): HttpResponse {
         if (request.method == "GET" && request.path == "/") return HttpResponse(200, "text/html; charset=utf-8", page)
         if (!request.path.startsWith("/api/")) throw HttpError(404, "Not found: ${request.path}")
         val sent = request.headers["x-key"].orEmpty().toByteArray()
@@ -41,6 +46,8 @@ class PhoneApi @Inject constructor(
         return when ("${request.method} ${request.path}") {
             "GET /api/state" -> json(200, state())
             "POST /api/playlists" -> addPlaylist(body(request), onChange)
+            "POST /api/playlists/edit" -> editPlaylist(body(request), onChange)
+            "POST /api/playlists/home" -> showOnHome(body(request), onChange)
             "POST /api/groups/hidden" -> setGroupHidden(body(request), onChange)
             "POST /api/groups/all-hidden" -> setAllGroupsHidden(body(request), onChange)
             "POST /api/favourites/order" -> orderFavourites(body(request), onChange)
@@ -59,7 +66,12 @@ class PhoneApi @Inject constructor(
                 "playlists",
                 JSONArray(
                     all.map {
-                        JSONObject().put("name", it.name).put("channels", it.channelCount).put("onHome", it.id == active?.id)
+                        val login = parseXtreamLogin(it.url)
+                        JSONObject().put("id", it.id).put("name", it.name).put("channels", it.channelCount)
+                            .put("onHome", it.id == active?.id)
+                            .put("type", if (login != null) "xtream" else "m3u")
+                            .put("server", login?.server.orEmpty())
+                            .put("username", login?.username.orEmpty())
                     },
                 ),
             )
@@ -75,7 +87,7 @@ class PhoneApi @Inject constructor(
             .put("import", importText(playlists.importState.value) ?: JSONObject.NULL)
     }
 
-    private suspend fun addPlaylist(body: JSONObject, onChange: (String) -> Unit): HttpResponse {
+    private suspend fun addPlaylist(body: JSONObject, onChange: (PhoneChange) -> Unit): HttpResponse {
         when (val type = field { body.getString("type") }) {
             "xtream" -> when (
                 val form = checkXtreamForm(
@@ -85,11 +97,7 @@ class PhoneApi @Inject constructor(
                 )
             ) {
                 is XtreamForm.Valid -> playlists.addPlaylist(name = "", url = form.url)
-                is XtreamForm.Invalid -> return fieldErrors(
-                    "server" to form.errors.server,
-                    "username" to form.errors.username,
-                    "password" to form.errors.password,
-                )
+                is XtreamForm.Invalid -> return loginErrors(form.errors)
             }
             "m3u" -> {
                 val url = field { body.getString("url") }
@@ -98,35 +106,74 @@ class PhoneApi @Inject constructor(
             }
             else -> throw HttpError(400, "Unknown playlist type: $type")
         }
-        onChange("Playlist added from the phone; its channels are loading.")
+        onChange(PhoneChange("Playlist added from the phone; its channels are loading.", playlistSaved = true))
         return json(200, state())
     }
 
-    private suspend fun setGroupHidden(body: JSONObject, onChange: (String) -> Unit): HttpResponse {
+    /** An empty password or M3U link keeps the saved one, which the page never gets to see. */
+    private suspend fun editPlaylist(body: JSONObject, onChange: (PhoneChange) -> Unit): HttpResponse {
+        val playlist = savedPlaylist(body)
+        val login = parseXtreamLogin(playlist.url)
+        val url = when (val type = field { body.getString("type") }) {
+            "xtream" -> when (
+                val form = checkXtreamForm(
+                    server = field { body.getString("server") },
+                    username = field { body.getString("username") },
+                    password = field { body.getString("password") }.ifBlank { login?.password.orEmpty() },
+                )
+            ) {
+                is XtreamForm.Valid -> keepSameLogin(playlist.url, form.url)
+                is XtreamForm.Invalid -> return loginErrors(form.errors)
+            }
+            "m3u" -> {
+                val typed = field { body.getString("url") }.trim()
+                val link = if (typed.isEmpty() && login == null) playlist.url else typed
+                m3uUrlError(link)?.let { return fieldErrors("url" to it) }
+                link
+            }
+            else -> throw HttpError(400, "Unknown playlist type: $type")
+        }
+        playlists.edit(playlist.id, field { body.getString("name") }.trim(), url)
+        onChange(PhoneChange("Playlist changed from the phone", playlistSaved = true))
+        return json(200, state())
+    }
+
+    private suspend fun showOnHome(body: JSONObject, onChange: (PhoneChange) -> Unit): HttpResponse {
+        val playlist = savedPlaylist(body)
+        playlists.setActive(playlist.id)
+        onChange(PhoneChange("On home, from the phone: ${playlist.name}", playlistSaved = false))
+        return json(200, state())
+    }
+
+    private suspend fun savedPlaylist(body: JSONObject): PlaylistEntity =
+        playlists.playlist(field { body.getLong("id") })
+            ?: throw HttpError(409, "That playlist was deleted on the TV. The list has been reloaded.")
+
+    private suspend fun setGroupHidden(body: JSONObject, onChange: (PhoneChange) -> Unit): HttpResponse {
         val id = field { body.getLong("id") }
         val hidden = field { body.getBoolean("hidden") }
         val group = activeGroups().firstOrNull { it.id == id }
             ?: throw HttpError(409, "That group is gone: the playlist was refreshed. The list has been reloaded.")
         channels.setGroupHidden(id, hidden)
-        onChange("${if (hidden) "Hidden" else "Shown"} from the phone: ${group.title}")
+        onChange(PhoneChange("${if (hidden) "Hidden" else "Shown"} from the phone: ${group.title}", playlistSaved = false))
         return json(200, state())
     }
 
-    private suspend fun setAllGroupsHidden(body: JSONObject, onChange: (String) -> Unit): HttpResponse {
+    private suspend fun setAllGroupsHidden(body: JSONObject, onChange: (PhoneChange) -> Unit): HttpResponse {
         val hidden = field { body.getBoolean("hidden") }
         val playlistId = activePlaylistId()
         channels.setAllGroupsHidden(playlistId, hidden)
-        onChange(if (hidden) "All groups hidden from the phone" else "All groups shown from the phone")
+        onChange(PhoneChange(if (hidden) "All groups hidden from the phone" else "All groups shown from the phone", playlistSaved = false))
         return json(200, state())
     }
 
-    private suspend fun orderFavourites(body: JSONObject, onChange: (String) -> Unit): HttpResponse {
+    private suspend fun orderFavourites(body: JSONObject, onChange: (PhoneChange) -> Unit): HttpResponse {
         val keys = field { body.getJSONArray("keys").let { array -> List(array.length()) { array.getString(it) } } }
         val playlistId = activePlaylistId()
         val byKey = channels.shownFavorites(playlistId).associateBy { favouriteKey(it) }
         val urls = keys.map { byKey[it]?.streamUrl ?: throw HttpError(409, STALE_FAVOURITES) }
         if (!channels.reorderFavorites(playlistId, urls)) throw HttpError(409, STALE_FAVOURITES)
-        onChange("Favourites put in a new order from the phone")
+        onChange(PhoneChange("Favourites put in a new order from the phone", playlistSaved = false))
         return json(200, state())
     }
 
@@ -158,6 +205,9 @@ class PhoneApi @Inject constructor(
     } catch (e: JSONException) {
         throw HttpError(400, "Bad request: ${e.message}")
     }
+
+    private fun loginErrors(errors: XtreamFormErrors): HttpResponse =
+        fieldErrors("server" to errors.server, "username" to errors.username, "password" to errors.password)
 
     private fun fieldErrors(vararg errors: Pair<String, String?>): HttpResponse {
         val fields = JSONObject()

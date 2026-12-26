@@ -45,6 +45,7 @@ import androidx.compose.material3.Text as FieldText
 @Composable
 fun AddPlaylistScreen(
     onAdded: () -> Unit,
+    onUsePhone: () -> Unit,
     prefillUrl: String? = null,
     viewModel: AddPlaylistViewModel = hiltViewModel(),
 ) {
@@ -62,12 +63,19 @@ fun AddPlaylistScreen(
     var url by rememberSaveable { mutableStateOf(if (prefillLogin == null) prefillUrl.orEmpty() else "") }
     var name by rememberSaveable { mutableStateOf("") }
 
-    // With everything filled in (sent over adb) there is nothing to type, so start on Import.
+    // Start on Use my phone: a focused field opens the TV keyboard over the form. With everything
+    // filled in (sent over adb) there is nothing to type, so start on Import.
+    val phoneFocus = remember { FocusRequester() }
     val firstField = remember { FocusRequester() }
     val importFocus = remember { FocusRequester() }
+    var switchedType by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(useM3u) {
         val filled = if (useM3u) url.isNotEmpty() else server.isNotEmpty() && username.isNotEmpty() && password.isNotEmpty()
-        if (filled) importFocus.requestFocus() else firstField.requestFocus()
+        when {
+            filled -> importFocus.requestFocus()
+            switchedType -> firstField.requestFocus()
+            else -> phoneFocus.requestFocus()
+        }
     }
 
     Column(
@@ -88,6 +96,14 @@ fun AddPlaylistScreen(
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+
+        OutlinedButton(
+            onClick = onUsePhone,
+            enabled = !state.saving && !state.restoring,
+            modifier = Modifier.focusRequester(phoneFocus),
+        ) {
+            Text("Use my phone")
+        }
 
         val fieldModifier = Modifier.widthIn(max = 900.dp).fillMaxWidth().verticalDpadMovesFocus()
         // Down from the last field goes to Import: by distance alone it would pick the wider Restore button.
@@ -135,7 +151,13 @@ fun AddPlaylistScreen(
             style = MaterialTheme.typography.bodySmall,
             color = if (state.restoreError != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        OutlinedButton(onClick = { useM3u = !useM3u }, enabled = !state.saving && !state.restoring) {
+        OutlinedButton(
+            onClick = {
+                switchedType = true
+                useM3u = !useM3u
+            },
+            enabled = !state.saving && !state.restoring,
+        ) {
             Text(if (useM3u) "Use an Xtream login instead" else "Use an M3U link instead")
         }
     }

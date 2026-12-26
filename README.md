@@ -70,7 +70,7 @@ After 3 hours without a key press it asks "Still watching?" and stops the stream
 | Account | Status, expiry date and connections, from an Xtream provider |
 | Groups | Hide groups you never watch; search still finds their channels |
 | Hidden channels | Channels you hid one by one; OK shows one again |
-| Control from phone | A QR code for a page on your phone: add a playlist, hide groups, put favourites in order. See below |
+| Control from phone | A QR code for a page on your phone: add or edit a playlist, hide groups, put favourites in order. See below |
 | Channel start | Fast (starts sooner) or Stable (pauses less on weak Wi-Fi) |
 | Channel logos | On (each downloads once, 50 MB cache) or Off (no logo downloads) |
 | Match frame rate | On: the screen switches to 50 Hz for 25/50 fps channels and 60 Hz for 30/60 fps, so motion is even (the picture goes black for about a second at each change). Off by default |
@@ -87,7 +87,7 @@ After 3 hours without a key press it asks "Still watching?" and stops the stream
 
 ### Control from phone
 
-**Settings → Control from phone** shows a QR code. Scan it with the phone's camera (the phone must be on the same Wi-Fi as the stick) and a page opens in the phone's browser, with no app to install: **add a playlist** (Xtream login or M3U link) with the phone's keyboard, **hide or show groups** (with a search box), and **put favourites in order** by dragging them. Every change shows on the TV at once.
+**Settings → Control from phone** shows a QR code; so do **Add with phone** on the first open and **Use my phone** where you add or edit a playlist. Scan it with the phone's camera (the phone must be on the same Wi-Fi as the stick) and a page opens in the phone's browser, with no app to install: **add a playlist** (Xtream login or M3U link) with the phone's keyboard, **edit a playlist** or pick the one on the home screen, **hide or show groups** (with a search box), and **put favourites in order** by dragging them. Every change shows on the TV at once.
 
 The page is served by the stick itself, on your home network only, and only while that screen is open: Back closes it. The link carries a key that changes each time the screen opens, so an old link stops working. Nothing goes over the internet.
 

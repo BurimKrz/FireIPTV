@@ -33,8 +33,8 @@ import io.nayuki.qrcodegen.QrCode
 import kotlin.math.floor
 
 /**
- * Settings → Control from phone: a QR code for a page where the phone adds playlists, hides
- * groups and orders favourites. The page works from here on, on every screen, until the app goes
+ * Control from phone (Settings, and every place a playlist is typed): a QR code for a page where
+ * the phone adds and edits playlists, hides groups and orders favourites. The page works from here on, on every screen, until the app goes
  * to the background.
  */
 @Composable
@@ -92,7 +92,7 @@ fun PhoneControlScreen(viewModel: PhoneControlViewModel = hiltViewModel()) {
                     )
                     Text(current.url, style = MaterialTheme.typography.titleLarge)
                     Text(
-                        "There you can add a playlist, hide groups and put favourites in order. " +
+                        "There you can add or edit a playlist, hide groups and put favourites in order. " +
                             "The page keeps working when you leave this screen, until the app goes to the background.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,

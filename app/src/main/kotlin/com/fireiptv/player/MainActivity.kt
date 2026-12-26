@@ -10,7 +10,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
@@ -45,6 +44,7 @@ import com.fireiptv.feature.settings.playlists.AddPlaylistScreen
 import com.fireiptv.feature.settings.playlists.EditPlaylistScreen
 import com.fireiptv.feature.settings.playlists.EditPlaylistViewModel
 import com.fireiptv.feature.settings.playlists.PlaylistsScreen
+import com.fireiptv.feature.settings.playlists.WelcomeContent
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -82,7 +82,7 @@ class MainActivity : ComponentActivity() {
                 val logosEnabled by settingsRepository.logosEnabled.collectAsStateWithLifecycle()
                 CompositionLocalProvider(LocalLogosEnabled provides logosEnabled) {
                     Surface(modifier = Modifier.fillMaxSize()) {
-                        AppNavigation(playlistRepository, phoneControl, prefillUrl)
+                        AppNavigation(phoneControl, prefillUrl)
                     }
                 }
             }
@@ -130,21 +130,32 @@ private object Routes {
 }
 
 @Composable
-private fun AppNavigation(repository: PlaylistRepository, phoneControl: PhoneControl, prefillUrl: String?) {
-    val hasPlaylists by produceState<Boolean?>(initialValue = null) { value = repository.hasPlaylists() }
-    val start = when (hasPlaylists) {
-        null -> return // first frame only, while the database answers
-        true -> if (prefillUrl != null) Routes.ADD_PLAYLIST else Routes.BROWSE
-        false -> Routes.ADD_PLAYLIST
-    }
+private fun AppNavigation(phoneControl: PhoneControl, prefillUrl: String?) {
+    // Home welcomes a first-time user itself; only a link sent over adb goes straight to the form.
+    val start = if (prefillUrl != null) Routes.ADD_PLAYLIST else Routes.BROWSE
 
     val navController = rememberNavController()
+    // Home fills in while an import runs; Back from there leaves the app.
+    val goHome = {
+        navController.navigate(Routes.BROWSE) {
+            popUpTo(navController.graph.id) { inclusive = true }
+            launchSingleTop = true
+        }
+    }
     val context = LocalContext.current
     LaunchedEffect(navController) {
         phoneControl.changes.collect { change ->
+            val route = navController.currentDestination?.route
+            // The phone did what these screens were opened for. From Settings the phone screen stays.
+            val finished = change.playlistSaved && when (route) {
+                Routes.ADD_PLAYLIST, Routes.EDIT_PLAYLIST -> true
+                Routes.PHONE_CONTROL -> navController.previousBackStackEntry?.destination?.route != Routes.SETTINGS
+                else -> false
+            }
+            if (finished) goHome()
             // The phone screen shows it already.
-            if (navController.currentDestination?.route != Routes.PHONE_CONTROL) {
-                Toast.makeText(context, change, Toast.LENGTH_SHORT).show()
+            if (finished || route != Routes.PHONE_CONTROL) {
+                Toast.makeText(context, change.text, Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -156,6 +167,12 @@ private fun AppNavigation(repository: PlaylistRepository, phoneControl: PhoneCon
                 onAddPlaylist = { navController.navigate(Routes.ADD_PLAYLIST) },
                 onEditPlaylists = { navController.navigate(Routes.PLAYLISTS) },
                 onPlayChannel = { channelId, list -> navController.navigate(Routes.player(channelId, list)) },
+                noPlaylist = {
+                    WelcomeContent(
+                        onUsePhone = { navController.navigate(Routes.PHONE_CONTROL) },
+                        onUseRemote = { navController.navigate(Routes.ADD_PLAYLIST) },
+                    )
+                },
             )
         }
         composable(
@@ -209,18 +226,16 @@ private fun AppNavigation(repository: PlaylistRepository, phoneControl: PhoneCon
             Routes.EDIT_PLAYLIST,
             arguments = listOf(navArgument(EditPlaylistViewModel.ARG_PLAYLIST_ID) { type = NavType.LongType }),
         ) {
-            EditPlaylistScreen(onDone = { navController.popBackStack() })
+            EditPlaylistScreen(
+                onDone = { navController.popBackStack() },
+                onUsePhone = { navController.navigate(Routes.PHONE_CONTROL) },
+            )
         }
         composable(Routes.ADD_PLAYLIST) {
             AddPlaylistScreen(
                 prefillUrl = prefillUrl,
-                onAdded = {
-                    // Home fills in while the import runs; Back from there leaves the app.
-                    navController.navigate(Routes.BROWSE) {
-                        popUpTo(navController.graph.id) { inclusive = true }
-                        launchSingleTop = true
-                    }
-                },
+                onAdded = goHome,
+                onUsePhone = { navController.navigate(Routes.PHONE_CONTROL) },
             )
         }
     }

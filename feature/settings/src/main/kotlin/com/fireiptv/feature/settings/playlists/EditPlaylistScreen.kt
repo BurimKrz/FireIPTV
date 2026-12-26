@@ -37,6 +37,7 @@ import com.fireiptv.core.ui.verticalDpadMovesFocus
 @Composable
 fun EditPlaylistScreen(
     onDone: () -> Unit,
+    onUsePhone: () -> Unit,
     viewModel: EditPlaylistViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -52,9 +53,10 @@ fun EditPlaylistScreen(
     var showPassword by rememberSaveable { mutableStateOf(true) }
     var url by rememberSaveable { mutableStateOf(if (form.login == null) form.url else "") }
 
-    val nameFocus = remember { FocusRequester() }
+    // Start on Use my phone: a focused field opens the TV keyboard over the form.
+    val phoneFocus = remember { FocusRequester() }
     val saveFocus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { nameFocus.requestFocus() }
+    LaunchedEffect(Unit) { phoneFocus.requestFocus() }
 
     Column(
         modifier = Modifier
@@ -70,10 +72,14 @@ fun EditPlaylistScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
+        OutlinedButton(onClick = onUsePhone, enabled = !state.saving, modifier = Modifier.focusRequester(phoneFocus)) {
+            Text("Use my phone")
+        }
+
         val fieldModifier = Modifier.widthIn(max = 900.dp).fillMaxWidth().verticalDpadMovesFocus()
         // Down from the last field goes to Save: by distance alone it would pick Cancel, nearer the middle.
         val lastField = fieldModifier.focusProperties { down = saveFocus }
-        Field("Name", name, { name = it }, null, KeyboardType.Text, fieldModifier.focusRequester(nameFocus))
+        Field("Name", name, { name = it }, null, KeyboardType.Text, fieldModifier)
         if (useM3u) {
             Field("Playlist URL", url, { url = it }, state.urlError, KeyboardType.Uri, lastField, ImeAction.Done)
         } else {

@@ -79,6 +79,8 @@ fun BrowseScreen(
     onEditPlaylists: () -> Unit,
     /** [list] is the list the channel was picked from, for zapping. */
     onPlayChannel: (channelId: Long, list: ChannelList) -> Unit,
+    /** Shown in place of the channels while there is no playlist. */
+    noPlaylist: @Composable () -> Unit,
     viewModel: BrowseViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -139,7 +141,7 @@ fun BrowseScreen(
         Header(state, updateAvailable, onOpenSettings, onOpenSearch, onOpenPlaylists = { pickingPlaylist = true })
         when {
             state.loading -> Unit
-            state.playlist == null -> NoPlaylist(onAddPlaylist)
+            state.playlist == null -> noPlaylist()
             else -> Row(horizontalArrangement = Arrangement.spacedBy(24.dp), modifier = Modifier.fillMaxSize()) {
                 GroupsColumn(
                     state,
@@ -284,18 +286,11 @@ private fun Header(
         if (state.playlist != null) {
             OutlinedButton(onClick = onOpenPlaylists) { Text("Playlists") }
             OutlinedButton(onClick = onOpenSearch) { Text("Search") }
+        }
+        // Not while loading: the only button on screen would take the focus.
+        if (!state.loading) {
             OutlinedButton(onClick = onOpenSettings) { Text(if (updateAvailable) "Settings · Update available" else "Settings") }
         }
-    }
-}
-
-@Composable
-private fun NoPlaylist(onAddPlaylist: () -> Unit) {
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text("No playlist yet. Add one to see your channels.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Button(onClick = onAddPlaylist, modifier = Modifier.focusRequester(focus)) { Text("Add playlist") }
     }
 }
 
@@ -315,7 +310,9 @@ private fun GroupsColumn(
 ) {
     val listState = rememberLazyListState()
     val firstGroup = remember { FocusRequester() }
-    LaunchedEffect(focusOnStart) { if (focusOnStart) firstGroup.requestFocus() }
+    // The first playlist arrives a moment before its groups do.
+    val hasGroups = state.groups.isNotEmpty()
+    LaunchedEffect(focusOnStart, hasGroups) { if (focusOnStart && hasGroups) firstGroup.requestFocus() }
     // The row holding focus, or null when focus is outside the column.
     var focusedRow by remember { mutableStateOf<ChannelList?>(null) }
     LaunchedEffect(focusedRow) { onFocusedRowChanged(focusedRow) }

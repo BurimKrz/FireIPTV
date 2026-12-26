@@ -1,5 +1,6 @@
 package com.fireiptv.feature.settings.playlists
 
+import com.fireiptv.core.data.playlist.parseXtreamLogin
 import com.fireiptv.core.data.playlist.xtreamPlaylistUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
@@ -34,3 +35,7 @@ internal fun checkXtreamForm(server: String, username: String, password: String)
 /** Why a typed M3U link can't be a playlist, or null when it can. */
 internal fun m3uUrlError(url: String): String? =
     if (url.trim().toHttpUrlOrNull() == null) "Enter an http:// or https:// playlist URL" else null
+
+/** [saved] when [typed] holds the same login (the saved link may be a get.php one), so nothing reloads. */
+internal fun keepSameLogin(saved: String, typed: String): String =
+    if (parseXtreamLogin(saved) == parseXtreamLogin(typed)) saved else typed

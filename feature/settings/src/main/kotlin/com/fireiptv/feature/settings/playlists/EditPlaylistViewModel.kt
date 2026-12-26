@@ -78,10 +78,7 @@ class EditPlaylistViewModel @Inject constructor(
             )
         }
         if (url == null) return
-        // The same login typed again keeps the saved link (it may be a get.php link), so nothing reloads.
-        val saved = savedUrl
-        val same = saved != null && parseXtreamLogin(saved) == parseXtreamLogin(url)
-        save(name, if (same) saved!! else url)
+        save(name, keepSameLogin(checkNotNull(savedUrl), url))
     }
 
     fun saveM3u(name: String, url: String) {

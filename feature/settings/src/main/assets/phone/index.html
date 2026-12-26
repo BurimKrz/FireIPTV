@@ -48,6 +48,10 @@
   .tag { font-size: 12px; font-weight: 700; color: var(--accent); border: 1px solid var(--accent); border-radius: 999px; padding: 1px 8px; flex: none; }
   .handle { flex: none; width: 40px; height: 40px; display: grid; place-items: center; color: var(--muted); font-size: 22px; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
   li.dragging { background: var(--card); box-shadow: 0 4px 16px rgba(0,0,0,.25); border-radius: 8px; position: relative; z-index: 1; }
+  li.playlist { flex-wrap: wrap; gap: 8px 12px; }
+  li.playlist .name { flex: 1 1 100%; font-weight: 600; }
+  li.playlist .muted { margin-right: auto; }
+  li.playlist button.secondary { padding: 8px 12px; font-size: 14px; }
   .number { width: 28px; text-align: right; color: var(--muted); font-size: 14px; flex: none; }
 </style>
 </head>
@@ -70,10 +74,14 @@
       <p id="import-status" class="muted" hidden></p>
     </div>
     <form id="add-form" class="card" autocomplete="off" novalidate>
-      <h2>Add a playlist</h2>
+      <h2 id="form-title">Add a playlist</h2>
       <div class="switch" role="group" aria-label="Playlist type">
         <button type="button" id="type-xtream" aria-pressed="true">Xtream login</button>
         <button type="button" id="type-m3u" aria-pressed="false">M3U link</button>
+      </div>
+      <div id="name-field" hidden>
+        <label for="playlist-name">Name (optional)</label>
+        <input type="text" id="playlist-name" name="name">
       </div>
       <div id="xtream-fields">
         <label for="server">Server</label>
@@ -87,14 +95,12 @@
         <div class="field-error" data-for="password"></div>
       </div>
       <div id="m3u-fields" hidden>
-        <label for="m3u-name">Name (optional)</label>
-        <input type="text" id="m3u-name" name="name">
         <label for="m3u-url">Playlist link</label>
         <input type="url" id="m3u-url" name="url" placeholder="http://…/playlist.m3u" autocapitalize="none" spellcheck="false">
         <div class="field-error" data-for="url"></div>
       </div>
-      <div class="row-buttons"><button type="submit" class="primary" id="add-button">Add to the TV</button></div>
-      <p class="muted">The new playlist goes on the TV's home screen and its channels start loading.</p>
+      <div class="row-buttons"><button type="submit" class="primary" id="add-button">Add to the TV</button><button type="button" class="secondary" id="cancel-edit" hidden>Cancel</button></div>
+      <p class="muted" id="form-note">The new playlist goes on the TV's home screen and its channels start loading.</p>
     </form>
   </section>
 
@@ -218,14 +224,30 @@ function renderPlaylists() {
   for (const playlist of state.playlists) {
     const parts = [text("name", playlist.name), text("muted", `${playlist.channels.toLocaleString()} channels`)];
     if (playlist.onHome) parts.push(text("tag", "On home"));
-    list.append(item(parts));
+    else parts.push(action("Show on home", (button) => showOnHome(playlist, button)));
+    parts.push(action("Edit", () => startEdit(playlist)));
+    const row = item(parts);
+    row.classList.add("playlist");
+    list.append(row);
   }
   const status = $("import-status");
   status.hidden = !state.import;
   if (state.import) status.textContent = state.import.text;
 }
 
+async function showOnHome(playlist, button) {
+  button.disabled = true;
+  try {
+    render(await api("POST", "/api/playlists/home", { id: playlist.id }));
+    showBanner(`${playlist.name} is on the TV's home screen.`, true);
+  } catch (e) {
+    button.disabled = false;
+    await report(e);
+  }
+}
+
 let playlistType = "xtream";
+let editing = null; // The playlist the form changes, or null when it adds one.
 
 function setPlaylistType(type) {
   playlistType = type;
@@ -233,11 +255,44 @@ function setPlaylistType(type) {
   $("type-m3u").setAttribute("aria-pressed", String(type === "m3u"));
   $("xtream-fields").hidden = type !== "xtream";
   $("m3u-fields").hidden = type !== "m3u";
+  $("name-field").hidden = type !== "m3u" && !editing;
   showFieldErrors({});
 }
 
 $("type-xtream").addEventListener("click", () => setPlaylistType("xtream"));
 $("type-m3u").addEventListener("click", () => setPlaylistType("m3u"));
+
+/** Points the form at [playlist], or back at adding one when null. */
+function setEditing(playlist) {
+  editing = playlist;
+  $("add-form").reset();
+  $("form-title").textContent = playlist ? `Edit ${playlist.name}` : "Add a playlist";
+  $("add-button").textContent = playlist ? "Save on the TV" : "Add to the TV";
+  $("cancel-edit").hidden = !playlist;
+  $("form-note").textContent = playlist
+    ? "Changing the login or link loads the channels again. Favourites and categories stay."
+    : "The new playlist goes on the TV's home screen and its channels start loading.";
+  // What the TV keeps to itself: an empty field leaves it as it is.
+  $("password").placeholder = playlist && playlist.type === "xtream" ? "Saved. Leave empty to keep it" : "";
+  $("m3u-url").placeholder = playlist && playlist.type === "m3u" ? "Saved. Leave empty to keep it" : "http://…/playlist.m3u";
+  if (playlist) {
+    $("playlist-name").value = playlist.name;
+    $("server").value = playlist.server;
+    $("username").value = playlist.username;
+  }
+  setPlaylistType(playlist ? playlist.type : "xtream");
+}
+
+function startEdit(playlist) {
+  hideBanner();
+  setEditing(playlist);
+  $("add-form").scrollIntoView({ behavior: "smooth", block: "center" });
+}
+
+$("cancel-edit").addEventListener("click", () => {
+  hideBanner();
+  setEditing(null);
+});
 
 function showFieldErrors(errors) {
   document.querySelectorAll(".field-error").forEach((el) => {
@@ -247,16 +302,18 @@ function showFieldErrors(errors) {
 
 $("add-form").addEventListener("submit", async (event) => {
   event.preventDefault();
-  const body = playlistType === "xtream"
+  const edited = editing;
+  const fields = playlistType === "xtream"
     ? { type: "xtream", server: $("server").value, username: $("username").value, password: $("password").value }
-    : { type: "m3u", name: $("m3u-name").value, url: $("m3u-url").value };
+    : { type: "m3u", url: $("m3u-url").value };
+  const body = { ...fields, name: $("playlist-name").value, ...(edited && { id: edited.id }) };
   const button = $("add-button");
   button.disabled = true;
   try {
-    render(await api("POST", "/api/playlists", body));
-    $("add-form").reset();
-    showFieldErrors({});
-    showBanner("Added. It is on the TV's home screen, and its channels are loading.", true);
+    render(await api("POST", edited ? "/api/playlists/edit" : "/api/playlists", body));
+    setEditing(null);
+    showBanner(edited ? "Saved on the TV." : "Added. It is on the TV's home screen, and its channels are loading.", true);
+    scrollTo({ top: 0, behavior: "smooth" });
   } catch (e) {
     showFieldErrors(e.fields || {});
     await report(e);
@@ -412,6 +469,15 @@ function text(className, value) {
   span.className = className;
   span.textContent = value;
   return span;
+}
+
+function action(label, onClick) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "secondary";
+  button.textContent = label;
+  button.addEventListener("click", () => onClick(button));
+  return button;
 }
 
 function item(children) {
