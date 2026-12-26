@@ -2,7 +2,22 @@
 
 A live-TV player for Amazon Fire TV. It plays your own M3U playlist or Xtream login; it ships no channels and no TV guide, and nothing uses the internet unless you are watching or press a button.
 
-Made for one Fire TV Stick 4K (2nd gen, Fire OS 8.1) and installed by sideloading, not through the Appstore. Version 1.0.7; what each version changed is in [RELEASES.md](RELEASES.md).
+Made for one Fire TV Stick 4K (2nd gen, Fire OS 8.1) and installed by sideloading, not through the Appstore. Version 1.0.8; what each version changed is in [RELEASES.md](RELEASES.md).
+
+![Home: groups on the left, channels on the right](screenshots/home.png)
+
+| | |
+| --- | --- |
+| ![A channel playing with the banner shown](screenshots/player.jpg) | ![The channel list at the side of the player](screenshots/side-list.jpg) |
+| **Watch.** OK shows the channel, resolution, frame rate and data rate. | **Zap.** Left or Right opens the list without leaving the channel. |
+| ![The menu of a channel](screenshots/menu.png) | ![Search results](screenshots/search.png) |
+| **Sort.** Hold OK for favourites, your own categories and hiding. | **Search.** Every channel, as you type. |
+| ![The QR code on the TV](screenshots/phone-tv.png) | ![The settings screen](screenshots/settings.png) |
+| **Use your phone.** Scan a code and type there, with no app to install. | **Settings.** Each row says what it does and what is on now. |
+
+<sub>The channels in these pictures are made up; the video is Big Buck Bunny, © Blender Foundation, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).</sub>
+
+**Jump to:** [Install](#install) · [First start](#first-start) · [Remote keys](#remote-keys) · [Settings](#settings) · [Control from phone](#control-from-phone) · [Data use](#data-use) · [For development](#for-development)
 
 ## Install
 
@@ -10,15 +25,21 @@ Once the app is on the stick, new versions come through **Settings → Updates**
 
 1. Install **Downloader** (by AFTVnews) from the Amazon Appstore.
 2. On the stick: **Settings → My Fire TV → Developer options → Install unknown apps**, allow Downloader. (No Developer options? **Settings → My Fire TV → About**, click the device name 7 times.)
-3. In Downloader, open the APK link from the [latest release](https://github.com/BurimKrz/FireIPTV/releases/latest), e.g. `https://github.com/BurimKrz/FireIPTV/releases/download/v1.0.7/FireIPTV-1.0.7.apk`, and choose **Install**.
+3. In Downloader, open the APK link from the [latest release](https://github.com/BurimKrz/FireIPTV/releases/latest), e.g. `https://github.com/BurimKrz/FireIPTV/releases/download/v1.0.8/FireIPTV-1.0.8.apk`, and choose **Install**.
 
 The app appears as **FireIPTV** under **Apps**.
 
 ## First start
 
-The first screen asks for your provider's Xtream login: **Server** (e.g. `http://provider.com:8080`, `http://` may be left out), **Username** and **Password** (shown as you type, so a typo is easy to spot; **Hide password** masks it). The Xtream API sends live channels only, about 0.7 MB instead of the full list with movies and series. For any other playlist, **Use an M3U link instead** takes a link; a provider's `get.php` link there is read as an Xtream login too.
+![The welcome screen](screenshots/welcome.png)
 
-Reinstalled? Press **Restore from backup** on that screen instead: it brings back the playlist, favourites, your categories, hidden groups and channels, and settings (see [Backup](#backup)).
+Without a playlist, home offers three ways to get one:
+
+- **Add with phone** shows a QR code; you type on the phone (see [Control from phone](#control-from-phone)). The TV goes to the channels by itself.
+- **Add with remote** opens the form on the TV.
+- **Restore from backup**, after a reinstall, brings back the playlist, favourites, your categories, hidden groups and channels, and settings (see [Backup](#backup)).
+
+The form asks for your provider's Xtream login: **Server** (e.g. `http://provider.com:8080`, `http://` may be left out), **Username** and **Password** (shown as you type, so a typo is easy to spot; **Hide password** masks it). The Xtream API sends live channels only, about 0.7 MB instead of the full list with movies and series. For any other playlist, **Use an M3U link instead** takes a link; a provider's `get.php` link there is read as an Xtream login too.
 
 Typing with the remote is slow; from a PC with adb you can send the provider's `get.php` link, which fills in the login (or an M3U link, which opens the M3U form):
 
@@ -87,9 +108,13 @@ After 3 hours without a key press it asks "Still watching?" and stops the stream
 
 ### Control from phone
 
+| Playlists | Groups | Favourites |
+| --- | --- | --- |
+| ![Playlists on the phone page](screenshots/phone-playlists.png) | ![Groups on the phone page](screenshots/phone-groups.png) | ![Favourites on the phone page](screenshots/phone-favourites.png) |
+
 **Settings → Control from phone** shows a QR code; so do **Add with phone** on the first open and **Use my phone** where you add or edit a playlist. Scan it with the phone's camera (the phone must be on the same Wi-Fi as the stick) and a page opens in the phone's browser, with no app to install: **add a playlist** (Xtream login or M3U link) with the phone's keyboard, **edit a playlist** or pick the one on the home screen, **hide or show groups** (with a search box), and **put favourites in order** by dragging them. Every change shows on the TV at once.
 
-The page is served by the stick itself, on your home network only, and only while that screen is open: Back closes it. The link carries a key that changes each time the screen opens, so an old link stops working. Nothing goes over the internet.
+The page is served by the stick itself, on your home network only, from the moment the code is shown until the app goes to the background. The link carries a key that changes each time the app is started afresh, so an old link stops working. Saved passwords and M3U links are never sent to the phone. Nothing goes over the internet.
 
 ## Data use
 

@@ -1,14 +1,15 @@
 # FireIPTV release history
 
-The stable app is at 1.0.7 (2026-12-13), the Beta app at 1.1.0-beta.9 (2026-12-26).
+The stable app is at 1.0.8 (2026-12-26), the Beta app at 1.1.0-beta.9 (2026-12-26); both run the same code.
 
-- **FireIPTV** (stable): 13 releases, from 0.2.0 on 2026-11-06 to 1.0.7. The first build (0.1, 2026-10-23) was never tagged.
+- **FireIPTV** (stable): 14 releases, from 0.2.0 on 2026-11-06 to 1.0.8. The first build (0.1, 2026-10-23) was never tagged.
 - **FireIPTV Beta**: a second app installed next to stable, with its own updates and backup. Changes are tried there first and go to stable once they work on the TV.
 
 ## Stable releases
 
 | Date | Version | What changed |
 | --- | --- | --- |
+| 2026-12-26 | 1.0.8 | Without a playlist the app opens on home with a welcome: Add with phone, Add with remote or Restore from backup. Use my phone on the add and edit screens. The phone page edits playlists and picks the one on home. |
 | 2026-12-13 | 1.0.7 | A playlist refresh is read into memory on a low-priority thread and saved in one transaction, so the app opens faster on slower TVs. A list that comes back unchanged isn't written again. |
 | 2026-12-05 | 1.0.6 | Control from phone keeps working on every screen until the app goes to the background, and the TV shows a notice for each change made on the phone. The refresh on app open only reloads the playlist on home. |
 | 2026-12-05 | 1.0.5 | Settings → Playlist refresh (every day, 3 days or week). Settings → Control from phone: a QR code opens a page on the phone to add playlists, hide groups and order favourites. |
@@ -29,7 +30,7 @@ Movies (beta.1–beta.4) and a built-in VLC player (beta.3–beta.4) were tried 
 
 | Date | Version | What changed | In stable |
 | --- | --- | --- | --- |
-| 2026-12-26 | 1.1.0-beta.9 | Without a playlist the app opens on home with a welcome: Add with phone, Add with remote or Restore from backup. Use my phone on the add and edit screens. The phone page edits playlists and picks the one on home. | Not yet |
+| 2026-12-26 | 1.1.0-beta.9 | Without a playlist the app opens on home with a welcome: Add with phone, Add with remote or Restore from backup. Use my phone on the add and edit screens. The phone page edits playlists and picks the one on home. | 1.0.8 |
 | 2026-12-10 | 1.1.0-beta.8 | A playlist refresh is read into memory on a low-priority thread and saved in one transaction (home queries per refresh: 68 → 1). A list that comes back unchanged isn't written again. | 1.0.7 |
 | 2026-11-26 | 1.1.0-beta.7 | TS channels give the decoder one sample per H.264 picture (header-only samples are joined to their picture). This fixed the stutter on the Sony TV. | 1.0.3 |
 | 2026-11-26 | 1.1.0-beta.6 | Settings → Match frame rate (off by default) turns the 50/60 Hz switching on. | 1.0.3 |
