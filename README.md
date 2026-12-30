@@ -2,7 +2,7 @@
 
 A live-TV player for Amazon Fire TV. It plays your own M3U playlist or Xtream login; it ships no channels and no TV guide, and nothing uses the internet unless you are watching or press a button.
 
-Made for one Fire TV Stick 4K (2nd gen, Fire OS 8.1) and installed by sideloading, not through the Appstore. Version 1.0.9; what each version changed is in [RELEASES.md](RELEASES.md).
+Made for one Fire TV Stick 4K (2nd gen, Fire OS 8.1) and installed by sideloading, not through the Appstore. Version 1.0.10; what each version changed is in [RELEASES.md](RELEASES.md).
 
 ![Home: groups on the left, channels on the right](screenshots/home.png)
 
@@ -25,7 +25,7 @@ Once the app is on the stick, new versions come through **Settings → Updates**
 
 1. Install **Downloader** (by AFTVnews) from the Amazon Appstore.
 2. On the stick: **Settings → My Fire TV → Developer options → Install unknown apps**, allow Downloader. (No Developer options? **Settings → My Fire TV → About**, click the device name 7 times.)
-3. In Downloader, open the APK link from the [latest release](https://github.com/BurimKrz/FireIPTV/releases/latest), e.g. `https://github.com/BurimKrz/FireIPTV/releases/download/v1.0.9/FireIPTV-1.0.9.apk`, and choose **Install**.
+3. In Downloader, open the APK link from the [latest release](https://github.com/BurimKrz/FireIPTV/releases/latest), e.g. `https://github.com/BurimKrz/FireIPTV/releases/download/v1.0.10/FireIPTV-1.0.10.apk`, and choose **Install**.
 
 The app appears as **FireIPTV** under **Apps**.
 

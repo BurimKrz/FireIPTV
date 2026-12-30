@@ -81,16 +81,13 @@ fun PhoneControlScreen(viewModel: PhoneControlViewModel = hiltViewModel()) {
                     color = MaterialTheme.colorScheme.error,
                 )
                 is PhoneControlState.Ready -> {
+                    // The address stays inside the code: it isn't written on the TV.
                     Text(
-                        "Scan the code with your phone's camera. The phone must be on the same Wi-Fi as the TV.",
+                        "1. Connect your phone to the same Wi-Fi as the TV.\n" +
+                            "2. Open the phone's camera and point it at the code.\n" +
+                            "3. Tap the link that appears.",
                         style = MaterialTheme.typography.bodyLarge,
                     )
-                    Text(
-                        "No camera app? Type this in the phone's browser:",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(current.url, style = MaterialTheme.typography.titleLarge)
                     Text(
                         "There you can add or edit a playlist, hide groups and put favourites in order. " +
                             "The page keeps working when you leave this screen, until the app goes to the background.",

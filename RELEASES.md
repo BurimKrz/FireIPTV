@@ -1,14 +1,15 @@
 # FireIPTV release history
 
-The stable app is at 1.0.9 (2026-12-30), the Beta app at 1.1.0-beta.9 (2026-12-26), which runs the code of 1.0.8.
+The stable app is at 1.0.10 (2026-12-30), the Beta app at 1.1.0-beta.9 (2026-12-26), which runs the code of 1.0.8.
 
-- **FireIPTV** (stable): 15 releases, from 0.2.0 on 2026-11-06 to 1.0.9. The first build (0.1, 2026-10-23) was never tagged.
+- **FireIPTV** (stable): 16 releases, from 0.2.0 on 2026-11-06 to 1.0.10. The first build (0.1, 2026-10-23) was never tagged.
 - **FireIPTV Beta**: a second app installed next to stable, with its own updates and backup. Changes are tried there first and go to stable once they work on the TV.
 
 ## Stable releases
 
 | Date | Version | What changed |
 | --- | --- | --- |
+| 2026-12-30 | 1.0.10 | Control from phone shows only the QR code and the steps to scan it; the TV's address is no longer written on the screen. |
 | 2026-12-30 | 1.0.9 | The home buttons keep their place during a refresh or when an update is available. A picture that gets stuck again later in a long session reopens the channel again. Settings → Log records pauses that end by themselves. |
 | 2026-12-26 | 1.0.8 | Without a playlist the app opens on home with a welcome: Add with phone, Add with remote or Restore from backup. Use my phone on the add and edit screens. The phone page edits playlists and picks the one on home. |
 | 2026-12-13 | 1.0.7 | A playlist refresh is read into memory on a low-priority thread and saved in one transaction, so the app opens faster on slower TVs. A list that comes back unchanged isn't written again. |
