@@ -1,14 +1,15 @@
 # FireIPTV release history
 
-The stable app is at 1.0.8 (2026-12-26), the Beta app at 1.1.0-beta.9 (2026-12-26); both run the same code.
+The stable app is at 1.0.9 (2026-12-30), the Beta app at 1.1.0-beta.9 (2026-12-26), which runs the code of 1.0.8.
 
-- **FireIPTV** (stable): 14 releases, from 0.2.0 on 2026-11-06 to 1.0.8. The first build (0.1, 2026-10-23) was never tagged.
+- **FireIPTV** (stable): 15 releases, from 0.2.0 on 2026-11-06 to 1.0.9. The first build (0.1, 2026-10-23) was never tagged.
 - **FireIPTV Beta**: a second app installed next to stable, with its own updates and backup. Changes are tried there first and go to stable once they work on the TV.
 
 ## Stable releases
 
 | Date | Version | What changed |
 | --- | --- | --- |
+| 2026-12-30 | 1.0.9 | The home buttons keep their place during a refresh or when an update is available. A picture that gets stuck again later in a long session reopens the channel again. Settings → Log records pauses that end by themselves. |
 | 2026-12-26 | 1.0.8 | Without a playlist the app opens on home with a welcome: Add with phone, Add with remote or Restore from backup. Use my phone on the add and edit screens. The phone page edits playlists and picks the one on home. |
 | 2026-12-13 | 1.0.7 | A playlist refresh is read into memory on a low-priority thread and saved in one transaction, so the app opens faster on slower TVs. A list that comes back unchanged isn't written again. |
 | 2026-12-05 | 1.0.6 | Control from phone keeps working on every screen until the app goes to the background, and the TV shows a notice for each change made on the phone. The refresh on app open only reloads the playlist on home. |
@@ -44,6 +45,8 @@ Movies (beta.1–beta.4) and a built-in VLC player (beta.3–beta.4) were tried 
 
 | Fixed in | Problem | Cause | Fix |
 | --- | --- | --- | --- |
+| 1.0.9 | During a playlist refresh with an update available, the Settings button on home was pushed to the right and squeezed. | The status texts took their full width first and the buttons got what was left. | The status texts share the room the buttons leave and are cut short; "Updating…" replaces "Refreshed…" during a refresh. |
+| 1.0.9 (not confirmed on the Sony) | In long sessions on the Sony TV some channels freeze until you change channel and come back. | Not confirmed. Found so far: a stuck picture reopened the channel only once per channel change, then showed an error. | That reopen is available again after 30 s of steady playback. Pauses that end by themselves are logged, to find any other cause. |
 | 1.0.7 (beta.8) | The Sony TV was slow to open the app and channels barely played (the stick was fine). | The refresh on app open saved channels in 1,000-channel batches: home recounted its groups ~68 times per refresh and the search index was rewritten ~4 times per channel. | The list is read into memory on a low-priority thread and saved in one transaction; an unchanged list isn't written. A 30k-channel refresh went from 3.0 s to 1.7 s. Confirmed on the Sony. |
 | 1.0.6 | Control from phone stopped once you left its screen, and the refresh on app open could stall. | The phone server only ran while its screen was open; expired playlists kept for later were reloaded off home. | The phone server runs on every screen until the app goes to the background. The refresh on open only reloads the playlist on home. |
 | 1.0.4 | Hiding the last channel in a list crashed the app and reopened it on All channels. | Focus pointed past the end of the list. | Focus moves to the channel above, or to the groups when none is left. |

@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -243,46 +242,8 @@ private fun Header(
                     .padding(horizontal = 10.dp, vertical = 2.dp),
             )
         }
-        // Refresh only runs on request, so say how old the list is.
-        state.playlist?.lastSync?.let { synced ->
-            val days = ((System.currentTimeMillis() - synced) / DAY_MS).toLong().coerceAtLeast(0)
-            Text(
-                when (days) {
-                    0L -> "Refreshed today"
-                    1L -> "Refreshed yesterday"
-                    else -> "Refreshed $days days ago"
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        // From the expiry saved at the last refresh: no request just to show this.
-        state.playlist?.accountExpiresAt?.let { expiresAt ->
-            val days = ceil((TimeUnit.SECONDS.toMillis(expiresAt) - System.currentTimeMillis()) / DAY_MS).toLong()
-            val warning = when {
-                days < 0 -> "Account expired"
-                days <= EXPIRY_WARNING_DAYS -> if (days == 1L) "Account expires in 1 day" else "Account expires in $days days"
-                else -> null
-            }
-            warning?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error) }
-        }
-        when (val import = state.importState) {
-            is ImportState.Running -> Text(
-                "Updating… ${"%,d".format(import.progress?.channels ?: 0)} channels",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            is ImportState.Failed -> Text(
-                "Update failed: ${import.message}",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.error,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
-            )
-            else -> Unit
-        }
-        Spacer(Modifier.weight(1f))
+        // Takes only the room the buttons leave, so a long status is cut short instead of pushing them.
+        HeaderStatus(state, Modifier.weight(1f))
         if (state.playlist != null) {
             OutlinedButton(onClick = onOpenPlaylists) { Text("Playlists") }
             OutlinedButton(onClick = onOpenSearch) { Text("Search") }
@@ -292,6 +253,47 @@ private fun Header(
             OutlinedButton(onClick = onOpenSettings) { Text(if (updateAvailable) "Settings · Update available" else "Settings") }
         }
     }
+}
+
+/** Account warning, then the refresh under way or how old the list is, on one line. */
+@Composable
+private fun HeaderStatus(state: BrowseUiState, modifier: Modifier) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        // From the expiry saved at the last refresh: no request just to show this.
+        state.playlist?.accountExpiresAt?.let { expiresAt ->
+            val days = ceil((TimeUnit.SECONDS.toMillis(expiresAt) - System.currentTimeMillis()) / DAY_MS).toLong()
+            val warning = when {
+                days < 0 -> "Account expired"
+                days <= EXPIRY_WARNING_DAYS -> if (days == 1L) "Account expires in 1 day" else "Account expires in $days days"
+                else -> null
+            }
+            warning?.let { StatusText(it, MaterialTheme.colorScheme.error) }
+        }
+        when (val import = state.importState) {
+            is ImportState.Running -> StatusText(
+                "Updating… ${"%,d".format(import.progress?.channels ?: 0)} channels",
+                MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            is ImportState.Failed -> StatusText("Update failed: ${import.message}", MaterialTheme.colorScheme.error)
+            // Refresh only runs on app open or on request, so say how old the list is.
+            else -> state.playlist?.lastSync?.let { synced ->
+                val days = ((System.currentTimeMillis() - synced) / DAY_MS).toLong().coerceAtLeast(0)
+                StatusText(
+                    when (days) {
+                        0L -> "Refreshed today"
+                        1L -> "Refreshed yesterday"
+                        else -> "Refreshed $days days ago"
+                    },
+                    MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatusText(text: String, color: Color) {
+    Text(text, style = MaterialTheme.typography.bodyMedium, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 
 @Composable

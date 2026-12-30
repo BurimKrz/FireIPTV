@@ -145,6 +145,9 @@ class PlayerManager @Inject constructor(
     private var frameRateJob: Job? = null
     private var zapStartedAt = 0L
 
+    /** When playback last paused to load more, until it plays again or the channel is reopened; else 0. */
+    private var pausedAt = 0L
+
     private val extractors = liveTsExtractors()
 
     init {
@@ -157,12 +160,14 @@ class PlayerManager @Inject constructor(
                             steadyJob?.cancel()
                             freezeJob?.cancel()
                             frameRateJob?.cancel()
+                            if (_status.value == PlaybackStatus.Playing) pausedAt = SystemClock.elapsedRealtime()
                             if (_status.value !is PlaybackStatus.Failed) _status.value = PlaybackStatus.Loading
                             // A stall after playback started gets the same watchdog as the first start.
                             if (stallJob?.isActive != true) watchStall()
                         }
                         Player.STATE_READY -> {
                             stallJob?.cancel()
+                            logPause()
                             _status.value = PlaybackStatus.Playing
                             // Retries refill only after steady playback, so a channel that keeps
                             // dropping can't reopen (and re-download its burst) forever.
@@ -170,6 +175,7 @@ class PlayerManager @Inject constructor(
                             steadyJob = scope.launch {
                                 delay(STEADY_MS)
                                 retries = 0
+                                stuckReopened = false
                             }
                             watchFreeze()
                             measureFrameRate()
@@ -246,6 +252,7 @@ class PlayerManager @Inject constructor(
     private fun open() {
         val stream = current ?: return
         retryJob?.cancel()
+        pausedAt = 0L
         _status.value = PlaybackStatus.Loading
         // Stop first so the old connection closes before the new one opens (one-connection accounts).
         player.stop()
@@ -365,6 +372,14 @@ class PlayerManager @Inject constructor(
         val video = player.videoDecoderCounters ?: return player.currentPosition
         video.ensureUpdated()
         return video.renderedOutputBufferCount.toLong()
+    }
+
+    /** Logs a pause that ended by itself: a channel that keeps pausing leaves no other trace. */
+    private fun logPause() {
+        if (pausedAt == 0L) return
+        val seconds = (SystemClock.elapsedRealtime() - pausedAt) / 1_000f
+        pausedAt = 0L
+        log.retry("${current?.label}: paused %.1f s to load more, then went on by itself".format(seconds))
     }
 
     /** Reopens the channel after [why], unless the retries are used up; then shows [failure]. */
